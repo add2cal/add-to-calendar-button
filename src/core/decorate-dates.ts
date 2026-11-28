@@ -184,9 +184,9 @@ function replace_custom_variables(data: ATCBConfig, i: number): ATCBConfig {
   const dateEntry = data.dates![`${i}`]!;
   for (const key in data.customVar) {
     const value = data.customVar[`${key}`];
-    for (const field of ['name', 'location'] as const) {
-      dateEntry[field] = replace_placeholder(dateEntry[field], key, secure_content(String(value), false));
-    }
+    const cleanValue = secure_content(String(value), false);
+    dateEntry.name = replace_placeholder(dateEntry.name, key, cleanValue);
+    dateEntry.location = replace_placeholder(dateEntry.location, key, cleanValue);
     dateEntry.description = replace_placeholder(dateEntry.description as string | undefined, key, value);
   }
   return data;

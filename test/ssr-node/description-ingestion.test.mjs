@@ -21,8 +21,15 @@ const providers = await build({
   write: false,
 });
 const { decorate_data, validate, generate_google, resultChannel } = await import('data:text/javascript,' + encodeURIComponent(providers.outputFiles[0].text));
-const host = (attrs = {}, textContent = '') => ({ hasAttribute: (key) => Object.hasOwn(attrs, key), getAttribute: (key) => attrs[key] ?? null, textContent, innerHTML: textContent.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') });
+const host = (attrs = {}, textContent = '') => ({ hasAttribute: (key) => Object.hasOwn(attrs, key), getAttribute: (key) => Reflect.get(attrs, key) ?? null, textContent, innerHTML: textContent.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') });
 const literal = '<hjhj> literal\\n &lt;hjhj&gt; &#60;hjhj&#62; &amp;';
+const entities = new Map([
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['#39', "'"],
+]);
 
 test('DESC-IN-05: attribute script rejection is not hidden by the inline JSON fallback', async () => {
   for (const description of ['\\n<fhsdjf><script>', '\\n&lt;script&gt;']) {
@@ -55,7 +62,7 @@ test('DESC-IN-03: SSR attributes round-trip literal descriptions through client 
   const html = atcb_generate_ssr_html({ name: 'Description regression', description: literal, dates: [{ startDate: '2050-06-15', description: literal }] });
   assert.ok(!html.includes('<hjhj>'));
   // Simulate only HTML attribute entity decoding, not a DOM or executable markup.
-  const decode = (text) => text.replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[entity]);
+  const decode = (text) => text.replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) => entities.get(entity));
   const attrs = Object.fromEntries([...html.slice(0, html.indexOf('>')).matchAll(/([\w-]+)="([^"]*)"/g)].map((match) => [match[1], decode(match[2])]));
   const input = read_attributes(host(attrs));
   assert.equal(input.description, literal);
@@ -72,7 +79,7 @@ test('DESC-IN-04: playground description attribute reaches Google details as lit
       const details = new URL(resultChannel.close()).searchParams.get('details');
       assert.equal(details, '\\n&lt;fhsdjf&gt;');
       assert.equal(
-        details.replace(/&(amp|lt|gt);/g, (_, entity) => ({ amp: '&', lt: '<', gt: '>' })[entity]),
+        details.replace(/&(amp|lt|gt);/g, (_, entity) => entities.get(entity)),
         '\\n<fhsdjf>',
       );
     } finally {

@@ -48,10 +48,11 @@ function secure_content(data: unknown, isJSON = true): unknown {
     // Descriptions and variables stay raw until destination-specific encoding.
     const clean = (value: unknown, preserve = false): unknown => {
       if (typeof value === 'string') return preserve ? value : stripTags(value);
+      if (Array.isArray(value)) {
+        return value.map((child) => clean(child, preserve));
+      }
       if (value && typeof value === 'object') {
-        for (const [key, child] of Object.entries(value)) {
-          (value as Record<string, unknown>)[key] = clean(child, preserve || key === 'description' || key === 'customVar');
-        }
+        return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, clean(child, preserve || key === 'description' || key === 'customVar')]));
       }
       return value;
     };
