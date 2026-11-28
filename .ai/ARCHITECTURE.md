@@ -64,7 +64,8 @@ Key properties of the pipeline:
 - **The element defers initialization** (`setTimeout(..., 0)` in `connectedCallback`); any
   code needing the finished button must `await el.whenInitialized()`.
 - **Re-initialization on attribute change** destroys and rebuilds the button content
-  in place (lit render root survives; foreign children are removed).
+  in place (lit render root survives; foreign children are removed). Changes before a
+  scheduled render starts are coalesced; changes during it schedule a follow-up render.
 - **Group overview branches after the PRO config fetch.** The server-side
   `public_event_overview` flag enables the branch. Non-subscription groups always render
   the list; subscription groups render the button by default and a truthy `group-overview`

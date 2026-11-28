@@ -105,6 +105,7 @@ if (isBrowser()) {
     prokey?: string;
     identifier?: string;
     private renderPending = false;
+    private updateRequested = false;
     private disconnectPending = false;
     private needsRebuild = false;
     _groupOverviewAbort?: AbortController;
@@ -192,6 +193,7 @@ if (isBrowser()) {
           return;
         }
         this.needsRebuild = false;
+        this.updateRequested = false;
         try {
           if (this.state.ready) await this.updateComponent();
           else await this.initializeComponent();
@@ -200,8 +202,8 @@ if (isBrowser()) {
           if (this.needsRebuild) {
             // A real disconnect during an async render may leave late work behind.
             cleanup(this.shadowRoot!, this.identifier);
-            if (this.isConnected) this.scheduleRender();
           }
+          if (this.isConnected && (this.needsRebuild || this.updateRequested)) this.scheduleRender();
         }
       }, 0);
     }
@@ -309,6 +311,8 @@ if (isBrowser()) {
         // we only mention this, if it has been initialized (with Angular, e.g., a bound variable will get infused after the initial loading)
         console.log(`${name}'s value has been changed from ${oldValue} to ${newValue}`);
       }
+      // Coalesce changes before a render starts, but keep changes made while it awaits.
+      this.updateRequested = true;
       this.scheduleRender();
     }
 

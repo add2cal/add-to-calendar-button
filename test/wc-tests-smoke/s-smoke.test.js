@@ -8,7 +8,7 @@
  *   npm run test:full     -> + Full Cartesian matrix (test/wc-tests-full/f-*)
  */
 import { expect, aTimeout, waitUntil } from '@open-wc/testing';
-import { mountAtcb, baseEvent } from '../helpers/mount.js';
+import { mountAtcb, mountAtcbNoWait, baseEvent } from '../helpers/mount.js';
 import { interceptWindowOpen, interceptFileSave, muteConsole, setUA, UA } from '../helpers/capture.js';
 import { trigger, openList, listEl, renderedOptions, clickOption, clickSingleton, pressEsc, optionEl, initFailed, btnId, modalHost } from '../helpers/dom.js';
 import { resetDataLayer, dlEvents } from '../helpers/datalayer.js';
@@ -89,6 +89,14 @@ describe('SMOKE | OSS x Desktop', () => {
     await openList(sibling);
     expect(modalHost(sibling)).to.exist;
     await pressEsc();
+  });
+
+  it('S-19: an observed attribute updates immediately after initialization', async () => {
+    const host = await mountAtcbNoWait(baseEvent({ label: 'Original label' }));
+    await host.whenInitialized();
+    expect(trigger(host)?.textContent).to.include('Original label');
+    host.setAttribute('label', 'Updated label');
+    await waitUntil(() => trigger(host)?.textContent.includes('Updated label'), 'label set after initialization was not rendered');
   });
 
   it('S-02: Google link carries the event correctly (wall-clock + ctz)', async () => {
@@ -264,6 +272,34 @@ describe('SMOKE | PRO x Desktop', () => {
       expect(ics.events[0].value('SUMMARY')).to.include('Smoke Override');
     } finally {
       fs.restore();
+      mock.restore();
+    }
+  });
+
+  it('S-20: an async rebuild applies the latest observed attribute value', async () => {
+    const endpoint = `https://event.caldn.net/${PRO_EVT_KEY}/config.json`;
+    const mock = mockProFetch({ [PRO_EVT_KEY]: proEvtConfig() });
+    let release;
+    const responseGate = new Promise((resolve) => (release = resolve));
+    try {
+      const { host } = await mountAtcb({ prokey: PRO_EVT_KEY, proOverride: 'true', label: 'Original label' });
+      const mockedFetch = window.fetch;
+      window.fetch = async (url, init) => {
+        const response = await mockedFetch(url, init);
+        if (String(url) === endpoint) await responseGate;
+        return response;
+      };
+
+      host.setAttribute('label', 'First update');
+      await waitUntil(() => mock.calls.filter(({ url }) => url === endpoint).length === 2, 'rebuild did not request config');
+      host.setAttribute('label', 'Intermediate update');
+      host.setAttribute('label', 'Latest update');
+      release();
+      await waitUntil(() => trigger(host)?.textContent.includes('Latest update'), 'latest label was not rendered');
+      await aTimeout(0);
+      expect(mock.calls.filter(({ url }) => url === endpoint)).to.have.lengthOf(3);
+    } finally {
+      release();
       mock.restore();
     }
   });

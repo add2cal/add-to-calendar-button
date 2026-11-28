@@ -38,6 +38,7 @@ File: `test/wc-tests-smoke/s-smoke.test.js`
 - S-06: tracking chain fires (initialization -> openList -> openCalendarLink -> success) + attribute mirror
 - S-17: a same-turn move keeps the rendered button usable
 - S-18: delayed reinsertion rebuilds once and keeps distinct button IDs
+- S-19: an observed attribute updates immediately after initialization
 
 ### SMOKE | OSS x Mobile
 
@@ -52,6 +53,7 @@ File: `test/wc-tests-smoke/s-smoke.test.js`
 - S-12: proOverride lets local attributes win over the server config
 - S-13: proxy=true routes clicks through the PRO proxy URL
 - S-14: invalid prokey (404) fails silently - no render, no crash
+- S-20: an async rebuild applies the latest observed attribute value
 
 ### SMOKE | PRO x Mobile
 
