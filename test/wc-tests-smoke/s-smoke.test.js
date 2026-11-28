@@ -7,10 +7,10 @@
  *   npm run test:extended -> Reduced Suite (groups A-U, test/wc-tests/r-*)
  *   npm run test:full     -> + Full Cartesian matrix (test/wc-tests-full/f-*)
  */
-import { expect, aTimeout } from '@open-wc/testing';
-import { mountAtcb, baseEvent } from '../helpers/mount.js';
+import { expect, aTimeout, waitUntil } from '@open-wc/testing';
+import { mountAtcb, mountAtcbNoWait, baseEvent } from '../helpers/mount.js';
 import { interceptWindowOpen, interceptFileSave, muteConsole, setUA, UA } from '../helpers/capture.js';
-import { trigger, openList, listEl, renderedOptions, clickOption, clickSingleton, pressEsc, optionEl, initFailed } from '../helpers/dom.js';
+import { trigger, openList, listEl, renderedOptions, clickOption, clickSingleton, pressEsc, optionEl, initFailed, btnId, modalHost } from '../helpers/dom.js';
 import { resetDataLayer, dlEvents } from '../helpers/datalayer.js';
 import { decodeIcsHref, parseIcs } from '../helpers/ics.js';
 import { mockProFetch, proEvtConfig, proRsvpConfig, PRO_EVT_KEY, PRO_RSVP_KEY } from '../fixtures/pro.js';
@@ -36,6 +36,67 @@ describe('SMOKE | OSS x Desktop', () => {
     expect(renderedOptions(host)).to.have.members(['apple', 'google', 'ical', 'ms365', 'outlookcom', 'msteams', 'yahoo']);
     expect(shadow.querySelector('#atcb-reference'), 'attribution in list').to.exist;
     await pressEsc();
+  });
+
+  it('S-17: a same-turn move keeps the rendered button usable', async () => {
+    const { host } = await mountAtcb(baseEvent({ trigger: 'click' }));
+    const original = trigger(host);
+    expect(original).to.exist;
+    const destination = host.parentElement.appendChild(document.createElement('div'));
+    destination.append(host);
+    await aTimeout(0);
+    expect(trigger(host), 'the original trigger survives the move').to.equal(original);
+    expect(dlEvents('initialization')).to.have.lengthOf(1);
+    await openList(host);
+    expect(listEl(host)).to.exist;
+    await pressEsc();
+  });
+
+  it('S-18: delayed reinsertion rebuilds once and keeps distinct button IDs', async () => {
+    const config = baseEvent({ trigger: 'click', listStyle: 'modal', options: "['google','ical']" });
+    const { host } = await mountAtcb(config);
+    const parent = host.parentElement;
+    const original = trigger(host);
+    const id = btnId(host);
+    const schemaId = `atcb-schema-${id}`;
+    expect(document.getElementById(schemaId)).to.exist;
+    await openList(host);
+    expect(modalHost(host)).to.exist;
+    expect(document.body.classList.contains('atcb-modal-no-scroll')).to.equal(true);
+
+    host.remove();
+    await aTimeout(0);
+    expect(modalHost(host)).to.not.exist;
+    expect(document.getElementById(schemaId)).to.not.exist;
+    expect(document.body.classList.contains('atcb-modal-no-scroll')).to.equal(false);
+    expect(trigger(host)).to.not.exist;
+
+    const { host: sibling } = await mountAtcb(config);
+    expect(btnId(sibling)).to.not.equal(id);
+    host.setAttribute('label', 'Reinserted');
+    await aTimeout(0);
+    expect(dlEvents('initialization')).to.have.lengthOf(2);
+    parent.append(host);
+    await waitUntil(() => trigger(host), 'trigger did not rebuild');
+    expect(btnId(host)).to.equal(id);
+    expect(trigger(host)).to.not.equal(original);
+    expect(trigger(host).textContent).to.include('Reinserted');
+    await openList(host);
+    expect(modalHost(host)).to.exist;
+    expect(document.querySelectorAll(`#${schemaId}`)).to.have.lengthOf(1);
+    expect(dlEvents('initialization')).to.have.lengthOf(3);
+    await pressEsc();
+    await openList(sibling);
+    expect(modalHost(sibling)).to.exist;
+    await pressEsc();
+  });
+
+  it('S-19: an observed attribute updates immediately after initialization', async () => {
+    const host = await mountAtcbNoWait(baseEvent({ label: 'Original label' }));
+    await host.whenInitialized();
+    expect(trigger(host)?.textContent).to.include('Original label');
+    host.setAttribute('label', 'Updated label');
+    await waitUntil(() => trigger(host)?.textContent.includes('Updated label'), 'label set after initialization was not rendered');
   });
 
   it('S-02: Google link carries the event correctly (wall-clock + ctz)', async () => {
@@ -211,6 +272,34 @@ describe('SMOKE | PRO x Desktop', () => {
       expect(ics.events[0].value('SUMMARY')).to.include('Smoke Override');
     } finally {
       fs.restore();
+      mock.restore();
+    }
+  });
+
+  it('S-20: an async rebuild applies the latest observed attribute value', async () => {
+    const endpoint = `https://event.caldn.net/${PRO_EVT_KEY}/config.json`;
+    const mock = mockProFetch({ [PRO_EVT_KEY]: proEvtConfig() });
+    let release;
+    const responseGate = new Promise((resolve) => (release = resolve));
+    try {
+      const { host } = await mountAtcb({ prokey: PRO_EVT_KEY, proOverride: 'true', label: 'Original label' });
+      const mockedFetch = window.fetch;
+      window.fetch = async (url, init) => {
+        const response = await mockedFetch(url, init);
+        if (String(url) === endpoint) await responseGate;
+        return response;
+      };
+
+      host.setAttribute('label', 'First update');
+      await waitUntil(() => mock.calls.filter(({ url }) => url === endpoint).length === 2, 'rebuild did not request config');
+      host.setAttribute('label', 'Intermediate update');
+      host.setAttribute('label', 'Latest update');
+      release();
+      await waitUntil(() => trigger(host)?.textContent.includes('Latest update'), 'latest label was not rendered');
+      await aTimeout(0);
+      expect(mock.calls.filter(({ url }) => url === endpoint)).to.have.lengthOf(3);
+    } finally {
+      release();
       mock.restore();
     }
   });
