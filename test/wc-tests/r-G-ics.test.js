@@ -217,6 +217,7 @@ describe('Group G - ICS / Apple output', () => {
       expect(blobs[0].type).to.equal('text/calendar;charset=utf-8');
       expect(await blobs[0].text()).to.include('BEGIN:VCALENDAR');
       host.remove();
+      await aTimeout(0);
       expect(revoked).to.deep.equal(['blob:https://example.com/atcb-ios-ics']);
     } finally {
       URL.createObjectURL = originalCreateObjectURL;
