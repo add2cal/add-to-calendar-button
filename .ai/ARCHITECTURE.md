@@ -161,9 +161,12 @@ links, actions, and add controls.
 ## State
 
 `core/store.ts` holds one entry per button instance (keyed by identifier): config snapshot,
-per-option success counters, the active-button pointer. Entries are deleted on
-`disconnectedCallback`. Group overview fetches have a per-element `AbortController`; a
-rerender aborts the previous request and disconnection aborts the active one. The only
+per-option success counters, the active-button pointer. Disconnect teardown runs in a
+microtask only if the element is still detached. A synchronous move keeps the render and
+its state; reconnecting after teardown rebuilds from current configuration with the same
+identifier. Automatic IDs are not recycled while previously detached elements may return.
+Group overview fetches have a per-element `AbortController`; a rerender aborts the previous
+request and teardown aborts the active one. The only
 module-scope mutable state elsewhere: the global-listener init flag, the button counter,
 the `lightModeMutationObserver` map (bodyScheme observers, disconnected on unmount), and
 the style/i18n registries (caches by design).

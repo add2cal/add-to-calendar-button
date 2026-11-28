@@ -22,6 +22,7 @@ import { groupOverviewSkeletonCss } from '../core/group-overview-skeleton';
 import type { ATCBInputConfig, ATCBConfig } from '../types';
 
 let initialGlobalInit = false;
+// A detached element can retain its ID and return after another button mounts.
 let buttonCount = 0;
 const lightModeMutationObserver: Map<string, MutationObserver> = new Map();
 
@@ -103,8 +104,9 @@ if (isBrowser()) {
     proOverride?: boolean;
     prokey?: string;
     identifier?: string;
-    initializing?: boolean;
-    updatePending?: boolean;
+    private renderPending = false;
+    private disconnectPending = false;
+    private needsRebuild = false;
     _groupOverviewAbort?: AbortController;
     _clientGroupOverviewSkeleton?: ClientGroupOverviewSkeleton;
 
@@ -177,11 +179,31 @@ if (isBrowser()) {
       if (this._ssrShellNodes.length === 0) {
         this.querySelector(':scope > template[shadowrootmode]')?.remove();
       }
-      if (!this.initializing) {
-        this.initializing = true;
-        // Defer the update to ensure it's non-blocking
-        setTimeout(() => this.initializeComponent(), 0);
-      }
+      if (!this.state.ready || this.needsRebuild) this.scheduleRender();
+    }
+
+    private scheduleRender(): void {
+      if (this.renderPending) return;
+      this.renderPending = true;
+      // Keep first initialization and subsequent rebuilds non-blocking.
+      setTimeout(async () => {
+        if (!this.isConnected) {
+          this.renderPending = false;
+          return;
+        }
+        this.needsRebuild = false;
+        try {
+          if (this.state.ready) await this.updateComponent();
+          else await this.initializeComponent();
+        } finally {
+          this.renderPending = false;
+          if (this.needsRebuild) {
+            // A real disconnect during an async render may leave late work behind.
+            cleanup(this.shadowRoot!, this.identifier);
+            if (this.isConnected) this.scheduleRender();
+          }
+        }
+      }, 0);
     }
 
     async initializeComponent(): Promise<void> {
@@ -251,17 +273,22 @@ if (isBrowser()) {
 
     override disconnectedCallback(): void {
       super.disconnectedCallback();
-      this._groupOverviewAbort?.abort();
-      remove_client_group_overview_skeleton(this._clientGroupOverviewSkeleton || null);
-      this._clientGroupOverviewSkeleton = undefined;
-      cleanup(this.shadowRoot!, this.identifier);
-      if (this.debug) {
-        console.log('Add to Calendar Button "' + (this.identifier || this.getAttribute('identifier') || 'not yet initialized') + '" destroyed');
-      }
-      // reset the count, if all buttons got destroyed
-      if (document.querySelectorAll('add-to-calendar-button').length === 0) {
-        buttonCount = 0;
-      }
+      if (this.disconnectPending) return;
+      this.disconnectPending = true;
+      // Moving a custom element also disconnects it. Preserve the live render if
+      // it has already reconnected when the microtask runs.
+      queueMicrotask(() => {
+        this.disconnectPending = false;
+        if (this.isConnected) return;
+        this.needsRebuild = true;
+        this._groupOverviewAbort?.abort();
+        remove_client_group_overview_skeleton(this._clientGroupOverviewSkeleton || null);
+        this._clientGroupOverviewSkeleton = undefined;
+        cleanup(this.shadowRoot!, this.identifier);
+        if (this.debug) {
+          console.log('Add to Calendar Button "' + (this.identifier || this.getAttribute('identifier') || 'not yet initialized') + '" destroyed');
+        }
+      });
     }
 
     static override get observedAttributes(): string[] {
@@ -282,16 +309,10 @@ if (isBrowser()) {
         // we only mention this, if it has been initialized (with Angular, e.g., a bound variable will get infused after the initial loading)
         console.log(`${name}'s value has been changed from ${oldValue} to ${newValue}`);
       }
-      // Set a flag or enqueue changes without directly invoking async operations
-      if (!this.updatePending) {
-        this.updatePending = true;
-        // Defer the update to ensure it's non-blocking
-        setTimeout(() => this.updateComponent(), 0);
-      }
+      this.scheduleRender();
     }
 
     async updateComponent(): Promise<void> {
-      if (!this.updatePending) return;
       // destroy and rebuild the button
       this.data = {};
       this._buttonTemplate = null;
@@ -315,7 +336,6 @@ if (isBrowser()) {
           if (should_render_group_overview(this, this.data)) {
             cleanup(this.shadowRoot!, this.identifier);
             await this.initGroupOverview();
-            this.updatePending = false;
             return;
           }
           remove_client_group_overview_skeleton(this._clientGroupOverviewSkeleton || null);
@@ -330,16 +350,14 @@ if (isBrowser()) {
           console.error(e);
           render_debug_msg(this.shadowRoot!, e);
         }
-        this.updatePending = false;
         return;
       }
       cleanup(this.shadowRoot!, this.identifier);
       await this.initButton();
-      this.updatePending = false;
     }
 
     async initGroupOverview(): Promise<void> {
-      if (!this.isConnected) return;
+      if (!this.isConnected || this.needsRebuild) return;
       if (!this.identifier) this.identifier = 'atcb-btn-' + ++buttonCount;
       this.data.identifier = this.identifier;
       this.setAttribute('atcb-button-id', this.identifier);
@@ -380,7 +398,7 @@ if (isBrowser()) {
         // A failed overview must not leave an inert loading skeleton behind.
         remove_client_group_overview_skeleton(clientLoading);
         this._clientGroupOverviewSkeleton = undefined;
-        if (!this.isConnected) {
+        if (!this.isConnected || overviewAbort.signal.aborted) {
           this.removeSsrShell();
           return;
         }

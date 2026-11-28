@@ -28,19 +28,20 @@ separate VoiceOver + NVDA jobs.
 | Script                       | Tier                | Content                                                                                                        | When                   |
 | ---------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------- |
 | `npm run test`               | Smoke               | Browser smoke, load and recurrence cases plus focused Node field/description-security cases                    | DEFAULT / PRs to dev   |
-| `npm run test:extended`      | Reduced             | all reduced feature groups, 350 hand-written cases including smoke (`test/wc-tests/` + `test/wc-tests-smoke/`) | on demand / pre-merge  |
-| `npm run test:full`          | Full Cartesian      | 560 browser cases including reduced                                                                            | PRs to main / releases |
+| `npm run test:extended`      | Reduced             | all reduced feature groups, 352 hand-written cases including smoke (`test/wc-tests/` + `test/wc-tests-smoke/`) | on demand / pre-merge  |
+| `npm run test:full`          | Full Cartesian      | 562 browser cases including reduced                                                                            | PRs to main / releases |
 | `npm run test:screen-reader` | Real screen readers | 9 Guidepup scenarios on the current reader OS                                                                  | CI accessibility jobs  |
 
 Every script first runs `test/test-prep.js`, which builds `dist/` (the WC-level tests
 import the built module) and executes the Node import smoke test.
 
-### Smoke tier (S-01 .. S-16)
+### Smoke tier (S-01 .. S-18)
 
 One question per matrix cell: is the button fundamentally working?
 
 - OSS x Desktop: init + full option list + attribution; Google URL correctness; valid ICS
-  download; all-day formats; recurring basics (RRULE + option deactivation); tracking chain.
+  download; all-day formats; recurring basics (RRULE + option deactivation); tracking chain;
+  same-turn DOM moves, delayed reconnection, and teardown.
 - OSS x Mobile: Android apple-to-ical swap + `_self` download target; Android `intent://`
   Google wrapper; iOS ical-to-apple swap; modal UX + body scroll lock.
 - PRO x Desktop: config fetch + server-driven render; `proOverride` precedence; proxy
