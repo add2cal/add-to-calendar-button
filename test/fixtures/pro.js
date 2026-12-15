@@ -85,7 +85,7 @@ export function proRsvpConfig(overrides = {}) {
  * rejects any other external request loudly (so no test silently talks to the network).
  * Returns { calls, restore }.
  */
-export function mockProFetch(map = {}, { status = 200, networkError = false } = {}) {
+export function mockProFetch(map = {}, { status = 200, networkError = false, bookings = 0 } = {}) {
   const calls = [];
   const original = window.fetch;
   window.fetch = async (url, init) => {
@@ -104,7 +104,7 @@ export function mockProFetch(map = {}, { status = 200, networkError = false } = 
     }
     if (['https://api.add-to-calendar-pro.com', 'https://api-dev.add-to-calendar-pro.com'].includes(new URL(u, window.location.href).origin)) {
       // seat check endpoint returns { total } - RSVP API behavior itself is out of scope
-      return new Response(JSON.stringify({ total: '0' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ total: String(bookings) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
     // pass everything else through - the test runner itself communicates via fetch!
     return original.call(window, url, init);

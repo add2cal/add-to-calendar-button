@@ -13,6 +13,35 @@ function escape_html(value: string): string {
   return escape_html_text(value).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+// The capture lets text renderers split on breaks without parsing any HTML.
+const htmlBreak = /(<br\s*\/?>)/gi;
+
+function strip_tags_except_breaks(value: string): string {
+  return value
+    .split(htmlBreak)
+    .map((part, index) => {
+      // Only break tokens from the original input can survive cleanup.
+      if (index % 2 !== 0 || !part.includes('<')) return part;
+      const text: string[] = [];
+      const openings: number[] = [];
+      for (const char of part) {
+        if (char === '<') openings.push(text.length);
+        if (char === '>') {
+          const opening = openings.pop();
+          if (opening !== undefined && opening < text.length - 1) {
+            text.length = opening;
+            continue;
+          }
+          // A retained closing bracket separates earlier openings from future text.
+          openings.length = 0;
+        }
+        text.push(char);
+      }
+      return text.join('');
+    })
+    .join('');
+}
+
 // Render supported pseudo HTML and plain breaks without accepting raw HTML attributes.
 // Entities remain text after the browser's single HTML parsing pass.
 function safe_html(content: string): string {
@@ -41,13 +70,12 @@ function assert_no_script(data: unknown): void {
 
 function secure_content(data: unknown, isJSON = true): unknown {
   assert_no_script(data);
-  const stripTags = (value: string) => value.replace(/(<(?!br)([^>]+)>)/gi, '');
   if (isJSON) {
     const parsed = JSON.parse(JSON.stringify(data)) as unknown;
     strip_unsafe_keys(parsed);
     // Descriptions and variables stay raw until destination-specific encoding.
     const clean = (value: unknown, preserve = false): unknown => {
-      if (typeof value === 'string') return preserve ? value : stripTags(value);
+      if (typeof value === 'string') return preserve ? value : strip_tags_except_breaks(value);
       if (Array.isArray(value)) {
         return value.map((child) => clean(child, preserve));
       }
@@ -58,7 +86,7 @@ function secure_content(data: unknown, isJSON = true): unknown {
     };
     return clean(parsed);
   } else {
-    return stripTags((data as { toString(): string }).toString());
+    return strip_tags_except_breaks((data as { toString(): string }).toString());
   }
 }
 
@@ -252,4 +280,4 @@ function format_ical_lines(content: string): string {
   return result.join('\r\n');
 }
 
-export { escape_html, escape_html_text, safe_html, description_html, assert_no_script, secure_content, secure_url, strip_unsafe_keys, rewrite_html_elements, rewrite_ical_text, format_ical_lines };
+export { escape_html, escape_html_text, htmlBreak, strip_tags_except_breaks, safe_html, description_html, assert_no_script, secure_content, secure_url, strip_unsafe_keys, rewrite_html_elements, rewrite_ical_text, format_ical_lines };

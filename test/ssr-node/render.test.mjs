@@ -33,6 +33,30 @@ function hasGroupOverviewSkeleton(html) {
   return /<div class="[^"]*\batcb-ssr-group-overview-skeleton\b[^"]*"[^>]*aria-hidden="true"/.test(html);
 }
 
+test('S-24: sync SSR emits only supported host attributes with normalized aliases and escaped values', () => {
+  const html = atcb_generate_ssr_html({ name: `Tom's "A & B" <meeting>`, startdate: '2050-06-14', 'start-date': '2050-06-15', prokey: 'demo', instance: 2, cspnonce: 'demoNonce', 'data-theme': 'blue' });
+  const hostTag = html.slice(0, html.indexOf('>'));
+  assert.ok(hostTag.includes(' name="Tom&#39;s &quot;A &amp; B&quot; &lt;meeting&gt;"'));
+  assert.ok(hostTag.includes(' start-date="2050-06-15"'));
+  assert.ok(hostTag.includes(' prokey="demo"'));
+  assert.ok(hostTag.includes(' instance="2"'));
+  assert.ok(hostTag.includes(' cspnonce="demoNonce"'));
+  assert.ok(!hostTag.includes(' data-theme='));
+});
+
+test('S-25: async SSR filters fetched attributes but retains shell capability and client controls', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(proEvtConfig({ public_event_overview: true, 'data-theme': 'blue', name: 'Planning & Review' })), { status: 200 }));
+  const html = await atcb_generate_ssr_html_async({ proKey: PRO_EVT_KEY, instance: '2', 'group-overview': true });
+  const hostTag = html.slice(0, html.indexOf('>'));
+  assert.ok(hasGroupOverviewSkeleton(html));
+  assert.ok(hostTag.includes(' name="Planning &amp; Review"'));
+  assert.ok(hostTag.includes(` prokey="${PRO_EVT_KEY}"`));
+  assert.ok(hostTag.includes(' group-overview="true"'));
+  assert.ok(hostTag.includes(' instance="2"'));
+  assert.ok(!hostTag.includes(' data-theme='));
+  assert.ok(!hostTag.includes(' public-event-overview='));
+});
+
 test('S-03: default shell carries host attributes (official kebab names), DSD template, styles and the real label', () => {
   const html = atcb_generate_ssr_html({ name: 'Launch', startDate: '2050-06-15', language: 'de', identifier: 'ssr-s03', iCalFileName: 'invite', useUserTZ: true });
   assert.ok(html.startsWith('<add-to-calendar-button class="add-to-calendar atcb-light"'), 'host tag with light mode class');
@@ -266,6 +290,23 @@ test('S-17: custom-css, style-light and style-dark reach the shell', () => {
   assert.ok(!evil.includes('<link'), 'scheme allowlist blocks hostile css urls');
   assert.throws(() => atcb_generate_ssr_html({ name: 'X', styleLight: '--x: 1; }</style><script>dummy</script>' }), /script/i, 'script tags are rejected in every field');
   assert.throws(() => atcb_generate_ssr_html({ name: 'X', customLabels: '{"label.addtocalendar":"\\u003cscr\\u0069pt>dummy"}' }), /script/i, 'JSON escapes cannot bypass the field policy');
+});
+
+test('S-17b: both SSR renderers guard inline stylesheet overrides and retain ordinary declarations', async () => {
+  const incomplete = '--boundary-note: "Incomplete </StYlE';
+  const light = '--btn-background: #2f4377; --label: "3 < 5";';
+  const dark = '--btn-background: #000;';
+
+  for (const render of [atcb_generate_ssr_html, atcb_generate_ssr_html_async]) {
+    const lightShell = await render({ name: 'X', 'style-light': light, 'style-dark': incomplete });
+    assert.ok(lightShell.includes(`:host{${light}}`));
+    assert.ok(!lightShell.includes(':host(.atcb-dark){--boundary-note:'));
+    assert.ok(lightShell.includes('style-dark="--boundary-note: &quot;Incomplete &lt;/StYlE"'));
+
+    const darkShell = await render({ name: 'X', 'style-light': incomplete, 'style-dark': dark });
+    assert.ok(darkShell.includes(`:host(.atcb-dark){${dark}}`));
+    assert.ok(!darkShell.includes(':host{--boundary-note:'));
+  }
 });
 
 test('S-18: non-splitted button with hideTextLabelButton drops the text span and adds the atcb-no-text class', () => {

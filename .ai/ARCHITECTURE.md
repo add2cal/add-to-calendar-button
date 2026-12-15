@@ -97,6 +97,14 @@ its clear modes produce plain text or ICS text without HTML encoding.
 
 `secure_content` remains configuration cleanup: unsafe object keys are removed and
 legacy tag stripping is retained outside descriptions and custom-variable input.
+Only original, complete, attribute-free break tags survive tag cleanup. Date hover labels
+in the main button and subevent list render text nodes and renderer-owned breaks.
+RSVP and thank-you HTML fragments encode locale pack strings as text. Explicit
+custom labels at those boundaries retain the supported restricted formatting.
+Copy button states and closed inline RSVP statuses build their structure with DOM
+nodes and insert locale pack strings as text nodes.
+DOM-free `atcb_action` output uses registered locale packs and fallback text;
+locale asset loading is browser-only and separate from PRO configuration fetching.
 Descriptions remain literal through ingestion. Variables are substituted before all
 description copies are derived; other variable destinations retain legacy cleanup.
 `description_html` recognizes formatting on the original input, then decodes named/numeric
@@ -116,6 +124,10 @@ before serialization; literal backslash+n is escaped as a literal backslash foll
 by n, never interpreted as a break. Raw `<br>` remains a supported legacy break.
 Structured attributes and inline JSON text are parsed before field-aware cleanup;
 SSR attribute encoding is decoded once by HTML parsing before client ingestion.
+Both SSR renderers normalize aliases and serialize only the client config inventory
+and supported host controls; metadata used only to select the shell is not emitted.
+SSR stylesheet overrides are checked for HTML raw-text end-tag prefixes after CSS
+cleanup; a rejected override is omitted from the shell but its host attribute is escaped as usual.
 Attribute parsing/security errors are not swallowed by inline JSON fallback. Missing
 attribute-field errors are retained when no inline JSON is provided.
 

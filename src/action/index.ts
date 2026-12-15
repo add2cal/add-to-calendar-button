@@ -21,8 +21,9 @@ import type { ATCBInputConfig, ATCBConfig } from '../types';
 // prepare data when not using the web component, but some custom trigger instead
 async function atcb_action(inputData: ATCBInputConfig, triggerElement?: HTMLElement, keyboardTrigger = false): Promise<string> {
   const sinkMode = (inputData as { [key: string]: unknown }).sink === true;
+  const browser = isBrowser();
   // return if not within a browser environment
-  if (!isBrowser() && !sinkMode) {
+  if (!browser && !sinkMode) {
     return undefined as unknown as string;
   }
   // get data
@@ -61,8 +62,8 @@ async function atcb_action(inputData: ATCBInputConfig, triggerElement?: HTMLElem
     throw new Error('Add to Calendar Button generation failed: no data provided or missing required fields - see console logs for details');
   }
   data = await decorate_data(data);
-  // translations are needed synchronously at render time - load the pack first
-  await ensure_locale(data);
+  // Only the browser loads locale assets. Server-side output uses registered packs and fallbacks.
+  if (browser) await ensure_locale(data);
   if (sinkMode) {
     await validate(data);
     if (!data.options || data.options.length !== 1) {

@@ -41,3 +41,16 @@ test('FIELD-05: cleanup preserves literal descriptions and variables without cha
   assert.equal(data.name, '<b>Title</b>');
   assert.equal(Object.hasOwn(secure_content(JSON.parse('{"description":"<hjhj>","__proto__":{"polluted":true}}')), '__proto__'), false);
 });
+
+test('FIELD-06: cleanup preserves only complete, attribute-free break tags', () => {
+  const label = 'A<BR />B<br/>C<br>D<break>E<br class="spacer">F';
+  assert.deepEqual(secure_content({ label }), { label: 'A<BR />B<br/>C<br>DEF' });
+  assert.equal(secure_content(label, false), 'A<BR />B<br/>C<br>DEF');
+});
+
+test('FIELD-07: cleanup is stable and does not create formatting', () => {
+  const label = 'A<b<i></i>r>B<BR />C 2 < 3';
+  const clean = secure_content(label, false);
+  assert.equal(clean, 'AB<BR />C 2 < 3');
+  assert.equal(secure_content(clean, false), clean);
+});
