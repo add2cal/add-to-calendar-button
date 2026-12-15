@@ -292,6 +292,23 @@ test('S-17: custom-css, style-light and style-dark reach the shell', () => {
   assert.throws(() => atcb_generate_ssr_html({ name: 'X', customLabels: '{"label.addtocalendar":"\\u003cscr\\u0069pt>dummy"}' }), /script/i, 'JSON escapes cannot bypass the field policy');
 });
 
+test('S-17b: both SSR renderers guard inline stylesheet overrides and retain ordinary declarations', async () => {
+  const incomplete = '--boundary-note: "Incomplete </StYlE';
+  const light = '--btn-background: #2f4377; --label: "3 < 5";';
+  const dark = '--btn-background: #000;';
+
+  for (const render of [atcb_generate_ssr_html, atcb_generate_ssr_html_async]) {
+    const lightShell = await render({ name: 'X', 'style-light': light, 'style-dark': incomplete });
+    assert.ok(lightShell.includes(`:host{${light}}`));
+    assert.ok(!lightShell.includes(':host(.atcb-dark){--boundary-note:'));
+    assert.ok(lightShell.includes('style-dark="--boundary-note: &quot;Incomplete &lt;/StYlE"'));
+
+    const darkShell = await render({ name: 'X', 'style-light': incomplete, 'style-dark': dark });
+    assert.ok(darkShell.includes(`:host(.atcb-dark){${dark}}`));
+    assert.ok(!darkShell.includes(':host{--boundary-note:'));
+  }
+});
+
 test('S-18: non-splitted button with hideTextLabelButton drops the text span and adds the atcb-no-text class', () => {
   const html = atcb_generate_ssr_html({ name: 'X', options: ['apple', 'google'], hideTextLabelButton: true, identifier: 's18' });
   // the button carries the atcb-no-text class (mirrors the client template)

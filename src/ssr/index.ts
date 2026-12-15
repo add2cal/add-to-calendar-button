@@ -255,6 +255,14 @@ function parseOptions(value: unknown): { key: string; labelOverride: string }[] 
   return options;
 }
 
+/** Prepare a declaration block for interpolation into an HTML raw-text stylesheet. */
+function serializeSsrStyleOverride(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const declarations = strip_tags_except_breaks(value.replace(/(\\r\\n|\\n|\\r)/g, ''));
+  // Check after cleanup. CSS quoting and escaping do not affect HTML tokenization.
+  return /<\/style(?:[\t\n\f\r />]|$)/i.test(declarations) ? '' : declarations;
+}
+
 /** Internal renderer that distinguishes fetched PRO config from optimistic sync input. */
 function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [key: string]: unknown }, proConfigResolved: boolean): string {
   assert_no_script(rawConfig);
@@ -293,10 +301,10 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
   // but cannot infer automatic non-subscription overviews from a prokey alone.
   const groupOverviewSkeleton = hasProKey && (groupOverviewCapabilityKnown ? groupOverviewEnabled && (!truthyFlag(config.subscribe) || groupOverviewRequested) : groupOverviewRequested);
   // custom styles: an external css file (scheme-checked like the client) and/or the
-  // css variable overrides (html-stripped like the client does via secure_content)
+  // css variable overrides (serialized separately from the host attributes)
   const customCss = typeof config.customCss === 'string' && config.customCss !== '' && secure_url(config.customCss, false) ? config.customCss : '';
-  const styleLight = typeof config.styleLight === 'string' ? strip_tags_except_breaks(config.styleLight.replace(/(\\r\\n|\\n|\\r)/g, '')) : '';
-  const styleDark = typeof config.styleDark === 'string' ? strip_tags_except_breaks(config.styleDark.replace(/(\\r\\n|\\n|\\r)/g, '')) : '';
+  const styleLight = serializeSsrStyleOverride(config.styleLight);
+  const styleDark = serializeSsrStyleOverride(config.styleDark);
   // buttonsList splits the button into one singleton per option (never for the date
   // style - the client rule). The client sorts options alphabetically in
   // decorate-options; mirror that here so the shell paints in the same order and

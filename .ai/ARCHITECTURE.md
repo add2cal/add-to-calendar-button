@@ -124,6 +124,8 @@ Structured attributes and inline JSON text are parsed before field-aware cleanup
 SSR attribute encoding is decoded once by HTML parsing before client ingestion.
 Both SSR renderers normalize aliases and serialize only the client config inventory
 and supported host controls; metadata used only to select the shell is not emitted.
+SSR stylesheet overrides are checked for HTML raw-text end-tag prefixes after CSS
+cleanup; a rejected override is omitted from the shell but its host attribute is escaped as usual.
 Attribute parsing/security errors are not swallowed by inline JSON fallback. Missing
 attribute-field errors are retained when no inline JSON is provided.
 

@@ -554,6 +554,7 @@ The same Node tier also covers the DOM-free utility entry in `test/ssr-node/util
 - S-15: bare boolean attributes (empty string, like frameworks serialize them) count as true
 - S-16: quoted comma-separated options strings parse like the client attribute parser
 - S-17: custom-css, style-light and style-dark reach the shell
+- S-17b: both SSR renderers guard inline stylesheet overrides and retain ordinary declarations
 - S-18: non-splitted button with hideTextLabelButton drops the text span and adds the atcb-no-text class
 - S-19: buttonsList sorts options alphabetically to match the client decorate-options sort
 - S-20: pastDateHandling=hide omits the shell only when all non-recurring dates are past; mixed and disable cases retain it
