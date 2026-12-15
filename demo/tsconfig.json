@@ -1,7 +1,7 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "include": [".astro/types.d.ts", "**/*", "./worker-configuration.d.ts"],
-  "exclude": ["dist", "scripts"],
+  "include": [".astro/types.d.ts", ".cloudflare/types/index.d.ts", "**/*"],
+  "exclude": ["dist", ".cloudflare/output", "scripts"],
   "compilerOptions": {
     "verbatimModuleSyntax": true,
     "allowJs": true,

@@ -1,5 +1,6 @@
 # Deep Directories
 **/dist
+**/.cloudflare
 **/smoke
 **/node_modules
 **/fixtures
@@ -14,4 +15,3 @@
 
 # Files
 pnpm-lock.yaml
-worker-configuration.d.ts
