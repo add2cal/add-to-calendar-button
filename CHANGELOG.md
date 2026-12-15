@@ -1,5 +1,9 @@
 # ⚡ Changelog (without patches)
 
+## Unreleased
+
+- Button labels, `customLabels`, locale-pack UI text, and PRO field/action labels use the same formatting rules in the browser and in SSR. See [Label formatting](./README.md#label-formatting) for the supported tokens and compatibility changes. Event descriptions and calendar output are unchanged.
+
 ## Version 3
 
 - v3.7 : Rendered buttons to survive any DOM move

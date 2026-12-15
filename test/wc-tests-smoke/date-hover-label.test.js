@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { clickSingleton, modalHost, subEventBtn } from '../helpers/dom.js';
+import { clickSingleton, modalHost, openList, optionEl, subEventBtn } from '../helpers/dom.js';
 import { mountAtcb } from '../helpers/mount.js';
 
 const dateConfig = {
@@ -11,18 +11,18 @@ const dateConfig = {
 };
 
 function expectLabel(label) {
-  expect(label.textContent).to.equal('R&D &amp; PlanningPart TwoFinal &lt;br&gt; [b]notes[/b]');
-  expect(Array.from(label.children, (element) => element.tagName)).to.deep.equal(['BR', 'BR']);
-  expect(Array.from(label.children, (element) => element.attributes.length)).to.deep.equal([0, 0]);
+  expect(label.textContent).to.equal('R&D &amp; PlanningPart TwoFinal &lt;br&gt; notes');
+  expect(Array.from(label.children, (element) => element.tagName)).to.deep.equal(['BR', 'BR', 'STRONG']);
+  expect(Array.from(label.children, (element) => element.attributes.length)).to.deep.equal([0, 0, 0]);
 }
 
 describe('Date hover labels', () => {
-  it('DATE-LABEL-01: the main date hover label renders literal text and plain breaks', async () => {
+  it('DATE-LABEL-01: the main date hover label renders literal text and allowed formatting', async () => {
     const { shadow } = await mountAtcb({ ...dateConfig, label: 'R&D &amp; Planning<BR />Part Two<br>Final &lt;br&gt; [b]notes[/b]' });
     expectLabel(shadow.querySelector('.atcb-date-btn-hover'));
   });
 
-  it('DATE-LABEL-02: subevent hover labels render the same text and break format for custom translations', async () => {
+  it('DATE-LABEL-02: subevent hover labels use the same formatting for custom translations', async () => {
     const dates = [{ startDate: '2050-06-15' }, { startDate: '2050-06-16' }];
     const { host } = await mountAtcb({ ...dateConfig, dates, customLabels: { 'label.addtocalendar': 'R&D &amp; Planning<BR />Part Two<br/>Final &lt;br&gt; [b]notes[/b]' } });
     await clickSingleton(host);
@@ -32,4 +32,18 @@ describe('Date hover labels', () => {
       modalHost(host)?.remove();
     }
   });
+});
+
+it('LABEL-01: main and calendar option labels share formatting and plain accessible names', async () => {
+  const config = { ...dateConfig, buttonStyle: 'default', options: ['apple', 'google'], label: '[b]Save[/b]<br>event', customLabels: { google: '{i}Google{/i}[br]<br class="spacer">' } };
+  const { host, shadow } = await mountAtcb(config);
+  expect(shadow.querySelector('button').getAttribute('aria-label')).to.equal('Save event: Workshop');
+  expect(shadow.querySelector('.atcb-text > strong').textContent).to.equal('Save');
+  await openList(host);
+  const option = optionEl(host, 'google');
+  expect(option.querySelector('.atcb-text > em').textContent).to.equal('Google');
+  expect(option.querySelectorAll('.atcb-text > br')).to.have.length(1);
+  expect(option.getAttribute('aria-label')).to.equal('Google <br class="spacer">');
+  const split = await mountAtcb({ ...config, buttonsList: true });
+  expect(split.shadow.querySelector('button[id$="-google"] .atcb-text > em').textContent).to.equal('Google');
 });

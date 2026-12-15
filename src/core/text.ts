@@ -73,14 +73,14 @@ function secure_content(data: unknown, isJSON = true): unknown {
   if (isJSON) {
     const parsed = JSON.parse(JSON.stringify(data)) as unknown;
     strip_unsafe_keys(parsed);
-    // Descriptions and variables stay raw until destination-specific encoding.
+    // Descriptions, variables, and labels stay raw until destination-specific rendering.
     const clean = (value: unknown, preserve = false): unknown => {
       if (typeof value === 'string') return preserve ? value : strip_tags_except_breaks(value);
       if (Array.isArray(value)) {
         return value.map((child) => clean(child, preserve));
       }
       if (value && typeof value === 'object') {
-        return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, clean(child, preserve || key === 'description' || key === 'customVar')]));
+        return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, clean(child, preserve || key === 'description' || key === 'customVar' || key === 'label' || key === 'customLabels' || key === 'headline' || key === 'button_label')]));
       }
       return value;
     };

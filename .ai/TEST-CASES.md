@@ -114,12 +114,13 @@ Description preservation cases also run in the default suite:
 
 ### Date hover labels (`date-hover-label.test.js`)
 
-- DATE-LABEL-01: the main date hover label renders literal text and plain breaks
-- DATE-LABEL-02: subevent hover labels render the same text and break format for custom translations
+- DATE-LABEL-01: the main date hover label renders literal text and allowed formatting
+- DATE-LABEL-02: subevent hover labels use the same formatting for custom translations
+- LABEL-01: main and calendar option labels share formatting and plain accessible names
 
 ### Locale boundaries (`pro-locale-text.test.js`, `action-locale.test.mjs`)
 
-- PRO-LOCALE-01: RSVP renders loaded translations as text and preserves custom label formatting
+- PRO-LOCALE-01: RSVP applies the same formatting to locale packs and custom labels
 - PRO-LOCALE-02: the share button keeps focus, shows literal copied feedback and resets its formatted label
 - PRO-LOCALE-03: closed inline RSVPs keep literal locale text, custom formatting and expiration precedence
 - ACTION-01: DOM-free calendar link generation needs no locale request

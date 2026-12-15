@@ -656,7 +656,7 @@ function read_attributes(el: ATCBHostElement, params: (keyof ATCBInputConfig)[] 
     if (attributeName !== null) {
       const raw = el.getAttribute(attributeName)!;
       const structured = [...wcObjectParams, ...wcObjectArrayParams].includes(attr);
-      const inputVal = attr === 'description' || structured ? raw : (secure_content(raw.replace(/(\\r\\n|\\n|\\r)/g, ''), false) as string);
+      const inputVal = attr === 'description' || attr === 'label' || structured ? raw : (secure_content(raw.replace(/(\\r\\n|\\n|\\r)/g, ''), false) as string);
       let val: unknown;
       if ((wcBooleanParams as (keyof ATCBInputConfig)[]).includes(attr)) {
         // if a boolean param has no value, it is handled as prop and set true

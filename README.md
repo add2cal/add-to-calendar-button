@@ -171,6 +171,16 @@ A button can be easily created by using the respective custom element.
 You can then configure the button by adding the options as attributes to it.  
 Boolean values (true/false) can be set as `option-name="true"` or simply `option-name`. Not setting it at all would be automatically translate to "false".
 
+### Label formatting
+
+Use the same tokens in `label`, `custom-labels` (`customLabels` in JavaScript), and locale-pack or PRO UI labels:
+
+- `[br]`, `{br}`, or a literal attribute-free `<br>` (including `<br />`) for a line break.
+- `[strong]…[/strong]` and `[em]…[/em]` for emphasis. The existing `[b]` and `[i]` pairs and the equivalent brace syntax are supported and render as `<strong>` and `<em>`.
+- `[ol]`, `[ul]`, and `[li]` pairs (or their brace equivalents) for lists. Use matching opening and closing tokens and put list items directly inside a list. Lists render as lists in flow content; buttons, field labels, and other inline text render their items on separate lines instead.
+
+For example: `label="[strong]Save the date[/strong][br]{em}Team workshop{/em}"`. Locale packs can still use the shipped attribute-free `<ol>`, `<li>`, and `<strong>` pairs. No other raw HTML is interpreted, and formatting never takes attributes. Unsupported markup, links, images, style, and escaped entities remain literal text. Older custom labels that used description-only formatting such as `[url]`, `[p]`, or `[u]` should be rewritten as plain text or with the tokens above. Supported formatting is omitted from accessible names. Event names, descriptions, and generated calendar data are not changed by this label policy.
+
 <br />
 
 ### Structure (PRO)

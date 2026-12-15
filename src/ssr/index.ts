@@ -23,7 +23,8 @@ import { icons, wcParams, wcProParams } from '../core/globals';
 import { rtlLanguages } from '../i18n/index';
 import { decorate_sizes } from '../core/sizes';
 import { officialAttributeName, legacyAttributeName, wcHostControlParams } from '../compat/attributes';
-import { assert_no_script, escape_html, escape_html_text, safe_html, secure_url, strip_tags_except_breaks, strip_unsafe_keys } from '../core/text';
+import { assert_no_script, escape_html, escape_html_text, secure_url, strip_tags_except_breaks, strip_unsafe_keys } from '../core/text';
+import { label_html, label_text } from '../core/label';
 import { fetch_with_context } from '../core/fetch';
 import { groupOverviewSkeletonCss } from '../core/group-overview-skeleton';
 import { tzlib_get_offset } from 'timezones-ical-library';
@@ -102,8 +103,8 @@ function truthyFlag(value: unknown): boolean {
   return value === true || value === 'true' || value === '1' || value === '';
 }
 
-/** Resolves the trigger override from either API-object or attribute-JSON input. */
-function customAddToCalendarLabel(value: unknown): string | null {
+/** Resolves a label override from either API-object or attribute-JSON input. */
+function customLabelFor(value: unknown, key: string): string | null {
   let labels = value;
   if (typeof labels === 'string') {
     const trimmed = labels.trim();
@@ -114,8 +115,8 @@ function customAddToCalendarLabel(value: unknown): string | null {
       return null;
     }
   }
-  if (!labels || typeof labels !== 'object' || Array.isArray(labels) || !Object.prototype.hasOwnProperty.call(labels, 'label.addtocalendar')) return null;
-  const label = (labels as { [key: string]: unknown })['label.addtocalendar'];
+  if (!labels || typeof labels !== 'object' || Array.isArray(labels) || !Object.prototype.hasOwnProperty.call(labels, key)) return null;
+  const label = (labels as { [key: string]: unknown })[`${key}`];
   return typeof label === 'string' && label !== '' ? label : null;
 }
 
@@ -276,11 +277,11 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
   const rtl = rtlLanguages.includes(baseLanguage);
   const sizes = decorate_sizes(typeof config.size === 'string' || typeof config.size === 'number' ? String(config.size) : undefined);
   const lightMode = config.lightMode === 'dark' ? 'dark' : config.lightMode === 'bodyScheme' ? 'bodyScheme' : 'light';
-  const customLabel = customAddToCalendarLabel(config.customLabels);
+  const customLabel = customLabelFor(config.customLabels, 'label.addtocalendar');
   const explicitLabel = typeof config.label === 'string' && config.label !== '';
   const label = explicitLabel ? config.label! : customLabel || (localeKey ? atcbSsrLabels[`${localeKey}`] : undefined) || atcbSsrLabels[`${baseLanguage}`] || atcbSsrLabels['en'] || 'Add to Calendar';
-  const labelHtml = !explicitLabel && customLabel !== null ? safe_html(label) : escape_html_text(label);
-  const labelAria = !explicitLabel && customLabel !== null ? labelHtml : label;
+  const labelHtml = label_html(label);
+  const labelAria = label_text(label);
   const rsvpLabels = (localeKey ? atcbSsrRsvpLabels[`${localeKey}`] : undefined) || atcbSsrRsvpLabels[`${baseLanguage}`] || atcbSsrRsvpLabels['en'] || { title: 'RSVP', expired: 'Expired', bookedout: 'Booked out' };
   const inline = truthyFlag(config.inline);
   const hasRsvp = Boolean(config.rsvp) && typeof config.rsvp === 'object';
@@ -349,10 +350,11 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
     }
     if (hasRsvp) {
       const rsvp = config.rsvp as { expired?: unknown; bookedOut?: unknown };
-      const rsvpLabel = truthyFlag(rsvp.expired) ? rsvpLabels.expired : truthyFlag(rsvp.bookedOut) ? rsvpLabels.bookedout : rsvpLabels.title;
+      const state = truthyFlag(rsvp.expired) ? 'expired' : truthyFlag(rsvp.bookedOut) ? 'bookedout' : 'title';
+      const rsvpLabel = customLabelFor(config.customLabels, `label.rsvp.${state}`) ?? rsvpLabels[`${state}`];
       const icon = hideIconButton ? '' : `<div class="atcb-icon atcb-icon-rsvp" part="atcb-list-icon">${icons['rsvp']}</div>`;
-      const text = hideTextLabelButton ? '' : `<span class="atcb-text" part="atcb-list-text">${escape_html_text(rsvpLabel)}</span>`;
-      const ariaAttributes = blockInteraction ? '' : ` aria-expanded="false" aria-label="${escape_html(rsvpLabel)}"`;
+      const text = hideTextLabelButton ? '' : `<span class="atcb-text" part="atcb-list-text">${label_html(rsvpLabel)}</span>`;
+      const ariaAttributes = blockInteraction ? '' : ` aria-expanded="false" aria-label="${escape_html(label_text(rsvpLabel))}"`;
       return `<div class="atcb-button-wrapper${rtl ? ' atcb-rtl' : ''}" part="atcb-button-wrapper" style="${sizeStyle}"><button type="button" class="atcb-button atcb-click atcb-single${hideTextLabelButton ? ' atcb-no-text' : ''}" part="atcb-button"${buttonId}${blockedButtonAttributes}${ariaAttributes}>${icon}${text}</button></div>`;
     }
     // buttonsList: one singleton button per option. Labels render as skeletons
@@ -363,15 +365,16 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
         .map((option) => {
           const singletonId = identifier !== '' ? ` id="atcb-btn-${escape_html(identifier)}-${escape_html(option.key)}"` : '';
           const icon = hideIconList ? '' : `<div class="atcb-icon atcb-icon-${escape_html(option.key)}" part="atcb-button-icon">${icons[`${option.key}`]}</div>`;
-          const text = hideTextLabelButton ? '' : option.labelOverride !== '' ? `<span class="atcb-text" part="atcb-list-text">${escape_html_text(option.labelOverride)}</span>` : `<span class="atcb-text" part="atcb-list-text">${skeletonSpan('8ch')}</span>`;
-          const ariaAttributes = blockInteraction ? '' : ` aria-expanded="false" aria-label="${escape_html(option.labelOverride !== '' ? option.labelOverride : option.key)}"`;
+          const optionLabel = customLabelFor(config.customLabels, option.key) ?? option.labelOverride;
+          const text = hideTextLabelButton ? '' : `<span class="atcb-text" part="atcb-list-text">${optionLabel ? label_html(optionLabel) : skeletonSpan('8ch')}</span>`;
+          const ariaAttributes = blockInteraction ? '' : ` aria-expanded="false" aria-label="${escape_html(label_text(optionLabel || option.key))}"`;
           return `<div class="atcb-button-wrapper${rtl ? ' atcb-rtl' : ''}" part="atcb-button-wrapper" style="${sizeStyle}"><button type="button" class="atcb-button atcb-single${hideTextLabelButton ? ' atcb-no-text' : ''}" part="atcb-button"${singletonId}${blockedButtonAttributes}${ariaAttributes}>${icon}${text}</button></div>`;
         })
         .join('');
     }
     const inner = (function () {
       if (buttonStyle === 'date') {
-        const headline = typeof config.label === 'string' && config.label !== '' ? escape_html_text(config.label) : typeof config.name === 'string' && config.name !== '' ? escape_html_text(config.name) : skeletonSpan('12ch');
+        const headline = explicitLabel ? labelHtml : typeof config.name === 'string' && config.name !== '' ? escape_html_text(config.name) : skeletonSpan('12ch');
         return `<div class="atcb-date-btn-left"><div class="atcb-date-btn-day">${skeletonSpan('2ch')}</div><div class="atcb-date-btn-month">${skeletonSpan('3ch')}</div></div><div class="atcb-date-btn-right"><div class="atcb-date-btn-details"><div class="atcb-date-btn-headline">${headline}</div><div class="atcb-date-btn-content">${skeletonSpan('16ch')}</div></div></div><div class="atcb-date-btn-plus"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" style="fill:none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg></div>`;
       }
       const icon = hideIconButton ? '' : `<div class="atcb-icon atcb-icon-trigger" part="atcb-button-icon">${icons['trigger']}</div>`;

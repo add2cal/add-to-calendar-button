@@ -95,14 +95,13 @@ while preserving text entities.
 It wraps `rewrite_html_elements`, which is a format converter rather than a sanitizer;
 its clear modes produce plain text or ICS text without HTML encoding.
 
-`secure_content` remains configuration cleanup: unsafe object keys are removed and
-legacy tag stripping is retained outside descriptions and custom-variable input.
-Only original, complete, attribute-free break tags survive tag cleanup. Date hover labels
-in the main button and subevent list render text nodes and renderer-owned breaks.
-RSVP and thank-you HTML fragments encode locale pack strings as text. Explicit
-custom labels at those boundaries retain the supported restricted formatting.
-Copy button states and closed inline RSVP statuses build their structure with DOM
-nodes and insert locale pack strings as text nodes.
+`secure_content` removes unsafe object keys and retains legacy tag stripping outside
+descriptions, variables, and label fields. The original label string is passed to the
+DOM-free `core/label.ts` policy. It projects the same tokens into plain accessible
+names, fixed HTML fragments for SSR and PRO templates, or `ui/label.ts` DOM nodes
+for Lit and imperative controls. Lists are flattened in phrasing-only contexts.
+Translation lookup returns raw strings; formatting is applied at the rendering boundary.
+The playground binds the attribute to the web component and does not format it itself.
 DOM-free `atcb_action` output uses registered locale packs and fallback text;
 locale asset loading is browser-only and separate from PRO configuration fetching.
 Descriptions remain literal through ingestion. Variables are substituted before all

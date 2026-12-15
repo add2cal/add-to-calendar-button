@@ -1,9 +1,11 @@
 import { escape_html, safe_html, secure_content, secure_url } from '../core/text';
+import { label_html, label_text } from '../core/label';
+import { label_node } from './label';
 import { set_sizes } from './positioning';
 import { copy_to_clipboard, validEmail } from '../core/util';
 import { generate_modal_host, create_modal, generate_label, create_atcbl } from './generate';
 import { renderButton } from './templates';
-import { translate_hook, translate_html } from '../i18n/index';
+import { translate_hook, translate_html, translate_text } from '../i18n/index';
 import { log_event } from '../core/events';
 import { decorate_data } from '../core/decorate';
 import { fetch_with_context } from '../core/fetch';
@@ -75,23 +77,13 @@ function clear_invalid_input(input: HTMLInputElement): void {
 }
 
 function show_submit_error(form: HTMLFormElement, errorEl: HTMLElement, msg: string, firstInvalid: HTMLInputElement | null = null): void {
-  errorEl.textContent = msg;
+  errorEl.replaceChildren(label_node(msg));
   form.classList.add('form-error');
   if (firstInvalid) {
     firstInvalid.focus();
     return;
   }
   errorEl.focus();
-}
-
-function pro_label_node(key: string, data: ATCBConfig, suffix = ''): Node {
-  const customLabel = data.customLabels?.[`${key}`];
-  if (!customLabel) return document.createTextNode(translate_hook(key, data, 'text') + suffix);
-  // Only explicit custom labels opt into the existing restricted format.
-  const template = document.createElement('template');
-  template.innerHTML = safe_html(customLabel);
-  if (suffix) template.content.append(suffix);
-  return template.content;
 }
 
 // FUNCTION TO GENERATE A THANK YOU NOTE
@@ -139,7 +131,7 @@ async function generate_ty(hostEl: ShadowRoot | HTMLElement, dataObj: ATCBConfig
   // share buttons, if type = share
   if (tyData.type === 'share') {
     tyContent += `<p class="pro-pt pro-share-buttons">
-    <a href="mailto:?subject=${encodeURIComponent(translate_hook('label.share.email_subject', data))}&body=%0A&#10142;%20${encodeURIComponent(tyData.url!)}%0A%0A" target="_blank" rel="noopener" class="atcb-modal-btn atcb-modal-btn-primary atcb-modal-btn-border btn-flex">
+    <a href="mailto:?subject=${encodeURIComponent(translate_text('label.share.email_subject', data))}&body=%0A&#10142;%20${encodeURIComponent(tyData.url!)}%0A%0A" target="_blank" rel="noopener" class="atcb-modal-btn atcb-modal-btn-primary atcb-modal-btn-border btn-flex">
       ${mailIcon}
       ${translate_html('label.share.email', data)}
     </a>
@@ -152,7 +144,7 @@ async function generate_ty(hostEl: ShadowRoot | HTMLElement, dataObj: ATCBConfig
     const noIntro = !tyData.text || tyData.text === '' || tyData.text === undefined;
     const label = (function () {
       if (tyData.button_label && tyData.button_label !== '') {
-        return safe_html(tyData.button_label);
+        return label_html(tyData.button_label);
       }
       return translate_html('submit', data);
     })();
@@ -190,7 +182,7 @@ async function generate_ty(hostEl: ShadowRoot | HTMLElement, dataObj: ATCBConfig
   if (tyData.type === 'link') {
     const label = (function () {
       if (tyData.button_label && tyData.button_label !== '') {
-        return safe_html(tyData.button_label);
+        return label_html(tyData.button_label);
       }
       return translate_html('continue', data);
     })();
@@ -209,7 +201,7 @@ async function generate_ty(hostEl: ShadowRoot | HTMLElement, dataObj: ATCBConfig
     const copiedSvg = icons.content.lastElementChild!;
     const showCopyLabel = (copied = false): void => {
       const icon = copied ? copiedSvg : copySvg;
-      copyBtn.replaceChildren(icon.cloneNode(true), pro_label_node(copied ? 'label.share.copied' : 'label.share.copy', data, copied ? '!' : ''));
+      copyBtn.replaceChildren(icon.cloneNode(true), label_node(translate_hook(copied ? 'label.share.copied' : 'label.share.copy', data) + (copied ? '!' : '')));
     };
     showCopyLabel();
     copyBtn.addEventListener('click', async function () {
@@ -311,7 +303,7 @@ async function generate_rsvp_form(host: ShadowRoot, data: ATCBConfig, hostEl: HT
     rsvpContent += '</div>';
   }
   rsvpContent += '<div id="rsvp-success-msg"><p>' + translate_html('form.success.sent', data) + '</p><p id="rsvp-success-msg-email">' + translate_html('form.success.email', data) + '</p><p id="rsvp-success-msg-doi">' + translate_html('form.success.doi', data) + '</p></div>';
-  rsvpContent += '<div id="rsvp-success-msg-demo">' + translate_html('form.success.demo', data) + '</div>';
+  rsvpContent += '<div id="rsvp-success-msg-demo">' + translate_html('form.success.demo', data, true) + '</div>';
   rsvpContent += '<div id="rsvp-content">';
   // intro text
   if (rsvpData.text && rsvpData.text !== '') {
@@ -329,7 +321,7 @@ async function generate_rsvp_form(host: ShadowRoot, data: ATCBConfig, hostEl: HT
       '-status" id="' +
       escape_html(data.identifier!) +
       '-rsvp-status-confirmed" aria-label="' +
-      escape_html(translate_hook('form.status.confirmed', data)) +
+      escape_html(translate_text('form.status.confirmed', data)) +
       '" checked value="confirmed" ' +
       (data.disabled && 'disabled') +
       ' /><label for="' +
@@ -344,7 +336,7 @@ async function generate_rsvp_form(host: ShadowRoot, data: ATCBConfig, hostEl: HT
         '-status" id="' +
         escape_html(data.identifier!) +
         '-rsvp-status-undecided" aria-label="' +
-        escape_html(translate_hook('form.status.undecided', data)) +
+        escape_html(translate_text('form.status.undecided', data)) +
         '" value="undecided" ' +
         (data.disabled && 'disabled') +
         ' /><label for="' +
@@ -359,7 +351,7 @@ async function generate_rsvp_form(host: ShadowRoot, data: ATCBConfig, hostEl: HT
       '-status" id="' +
       escape_html(data.identifier!) +
       '-rsvp-status-declined" aria-label="' +
-      escape_html(translate_hook('form.status.declined', data)) +
+      escape_html(translate_text('form.status.declined', data)) +
       '" value="declined" ' +
       (data.disabled && 'disabled') +
       ' /><label for="' +
@@ -386,7 +378,7 @@ async function generate_rsvp_form(host: ShadowRoot, data: ATCBConfig, hostEl: HT
       '-rsvp-amount" ' +
       (data.disabled && 'disabled') +
       ' required aria-required="true" aria-label="' +
-      escape_html(translate_hook('form.amount', data)) +
+      escape_html(translate_text('form.amount', data)) +
       '" value="1" /></div>';
   }
   const attendee = (function () {
@@ -405,7 +397,7 @@ async function generate_rsvp_form(host: ShadowRoot, data: ATCBConfig, hostEl: HT
       hiddenContent += '<input type="hidden" name="email" id="' + escape_html(data.identifier!) + '-rsvp-email" value="' + escape_html(attendee) + '" />';
     } else {
       rsvpContent += '<div class="pro-field"><label for="' + escape_html(data.identifier!) + '-rsvp-email">' + translate_html('form.email', data) + '<span>*</span></label>';
-      rsvpContent += '<input type="email" name="email" id="' + escape_html(data.identifier!) + '-rsvp-email" ' + (data.disabled && 'disabled') + ' required aria-required="true" autocomplete="email" aria-label="' + escape_html(translate_hook('form.email', data)) + '" value="" /></div>';
+      rsvpContent += '<input type="email" name="email" id="' + escape_html(data.identifier!) + '-rsvp-email" ' + (data.disabled && 'disabled') + ' required aria-required="true" autocomplete="email" aria-label="' + escape_html(translate_text('form.email', data)) + '" value="" /></div>';
     }
   } else {
     rsvpData.fields = rsvpData.fields!.map((field): ATCBProFormField => {
@@ -455,7 +447,7 @@ async function generate_rsvp_form(host: ShadowRoot, data: ATCBConfig, hostEl: HT
       const rsvpInlineHeadline = document.createElement('div');
       rsvpInlineHeadline.classList.add('atcb-modal-headline');
       rsvpInlineWrapper.append(rsvpInlineHeadline);
-      rsvpInlineHeadline.innerHTML = safe_html(rsvpData.headline);
+      rsvpInlineHeadline.append(label_node(rsvpData.headline));
     }
     const rsvpInlineContent = document.createElement('div');
     rsvpInlineContent.classList.add('atcb-modal-content');
@@ -468,7 +460,7 @@ async function generate_rsvp_form(host: ShadowRoot, data: ATCBConfig, hostEl: HT
       const status = document.createElement('div');
       status.classList.add('pro');
       const message = document.createElement('p');
-      message.append(pro_label_node(rsvpData.expired ? 'label.rsvp.expired' : 'label.rsvp.bookedout', data));
+      message.append(label_node(translate_hook(rsvpData.expired ? 'label.rsvp.expired' : 'label.rsvp.bookedout', data)));
       status.append(message);
       rsvpInlineContent.append(status);
       return;
@@ -675,7 +667,7 @@ async function generate_rsvp_button(host: ShadowRoot, data: ATCBConfig): Promise
   })();
   // generate the label incl. eventListeners
   generate_label(host, data, buttonTrigger, 'rsvp', !data.hideIconButton, label, true);
-  if (!data.blockInteraction && data.buttonStyle !== 'date') buttonTrigger.setAttribute('aria-label', label + ': ' + data.name);
+  if (!data.blockInteraction && data.buttonStyle !== 'date') buttonTrigger.setAttribute('aria-label', label_text(label) + ': ' + data.name);
   if (data.debug) {
     console.log('Add to Calendar RSVP Button "' + data.identifier + '" created');
   }
@@ -733,7 +725,7 @@ function build_form(fields: ATCBProFormField[], identifier: string = '', disable
       fieldHtml += '<div class="pro-field' + ' pro-field-type-' + escape_html(String(field.type)) + '">';
     }
     if (field.type === 'label') {
-      fieldHtml += '<p>' + safe_html(fieldLabel) + '</p>';
+      fieldHtml += '<p>' + label_html(fieldLabel) + '</p>';
     } else {
       if (field.type === 'radio') {
         fieldHtml += '<div>';
@@ -759,10 +751,10 @@ function build_form(fields: ATCBProFormField[], identifier: string = '', disable
 
 function create_field_html(type: string, name: string, fieldLabel: string, fieldId: string, required: boolean = false, fieldValue: string | boolean, defaultVal: string | boolean | null = null, fieldPlaceholder: string = '', disabled: boolean = false): string {
   let fieldHtml = '';
-  const accessibleLabel = fieldLabel !== '' ? fieldLabel : fieldPlaceholder !== '' ? fieldPlaceholder : name;
+  const accessibleLabel = fieldLabel !== '' ? label_text(fieldLabel) : fieldPlaceholder !== '' ? fieldPlaceholder : name;
   // add label
   if ((type === 'text' || type === 'email' || type === 'number') && fieldLabel !== '') {
-    fieldHtml += '<label for="' + escape_html(fieldId) + '">' + safe_html(fieldLabel) + (required ? '<span>*</span>' : '') + '</label>';
+    fieldHtml += '<label for="' + escape_html(fieldId) + '">' + label_html(fieldLabel) + (required ? '<span>*</span>' : '') + '</label>';
   }
   // add input
   fieldHtml +=
@@ -788,7 +780,7 @@ function create_field_html(type: string, name: string, fieldLabel: string, field
     '" />';
   // add label for checkboxes and radio buttons
   if ((type === 'checkbox' || type === 'radio') && (fieldLabel !== '' || required)) {
-    fieldHtml += '<label for="' + escape_html(fieldId) + '">' + safe_html(fieldLabel) + (required ? '<span>*</span>' : '') + '</label>';
+    fieldHtml += '<label for="' + escape_html(fieldId) + '">' + label_html(fieldLabel) + (required ? '<span>*</span>' : '') + '</label>';
   }
   return fieldHtml;
 }

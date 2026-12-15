@@ -4,7 +4,9 @@ import { toggle, close } from './control';
 import { generate_links } from '../generators/index';
 import { position_shadow_button, position_shadow_button_listener, manage_body_scroll, set_sizes } from './positioning';
 import { debounce, debounce_leading } from '../core/util';
-import { translate_hook } from '../i18n/index';
+import { translate_hook, translate_text } from '../i18n/index';
+import { label_text } from '../core/label';
+import { label_node } from './label';
 import { load_css, set_light_mode } from '../element/index';
 import { log_event } from '../core/events';
 import { renderDateButtonContent } from './templates';
@@ -179,7 +181,7 @@ function generate_label_content(data: ATCBConfig, parent: HTMLElement, type: str
   }
   // Blocked controls are purely visual and must not advertise an action to AT.
   if (!data.blockInteraction) {
-    parent.setAttribute('aria-label', oneOption ? translate_hook('label.addtocalendar', data) + ' (' + translate_hook(type, data) + '): ' + data.name : type === 'trigger' ? text + ': ' + data.name : text);
+    parent.setAttribute('aria-label', oneOption ? translate_text('label.addtocalendar', data) + ' (' + translate_text(type, data) + '): ' + data.name : type === 'trigger' ? label_text(text) + ': ' + data.name : label_text(text));
   }
   // add icon and text label
   if (icon) {
@@ -194,7 +196,7 @@ function generate_label_content(data: ATCBConfig, parent: HTMLElement, type: str
     const textEl = document.createElement('span');
     textEl.classList.add('atcb-text');
     textEl.setAttribute('part', type === 'trigger' ? 'atcb-button-text' : 'atcb-list-text');
-    textEl.textContent = text;
+    textEl.append(label_node(text));
     parent.append(textEl);
   }
 }
@@ -219,7 +221,7 @@ function generate_dropdown_list(host: ShadowRoot, data: ATCBConfig): HTMLDivElem
     const listHeadline = document.createElement('div');
     listHeadline.classList.add('atcb-list-modal-headline');
     listHeadline.setAttribute('part', 'atcb-list-modal-headline');
-    listHeadline.textContent = translate_hook('label.addtocalendar', data);
+    listHeadline.append(label_node(translate_hook('label.addtocalendar', data), true));
     listHeader.append(listHeadline);
     optionsList.append(listHeader);
   }
@@ -442,7 +444,7 @@ async function create_modal(
   const modalCloseButton = document.createElement('button');
   modalCloseButton.type = 'button';
   modalCloseButton.classList.add('atcb-modal-close');
-  modalCloseButton.setAttribute('aria-label', translate_hook('close', data));
+  modalCloseButton.setAttribute('aria-label', translate_text('close', data));
   // Match the close treatment used by list-style modals. Keeping the SVG in the
   // standard icon wrapper also avoids native-button SVG sizing differences in WebKit.
   const modalCloseIcon = document.createElement('div');
@@ -473,7 +475,7 @@ async function create_modal(
     const modalHeadline = document.createElement('div');
     modalHeadline.classList.add('atcb-modal-headline');
     modalHeadline.id = 'atcb-modal-headline-' + modalCount;
-    modalHeadline.textContent = headline as string;
+    modalHeadline.append(label_node(headline as string));
     modal.append(modalHeadline);
     if (dialogEl) {
       dialogEl.setAttribute('aria-labelledby', modalHeadline.id);
@@ -481,7 +483,7 @@ async function create_modal(
   } else if (dialogEl && data.rsvp) {
     // Hidden success copy is part of the RSVP content, but must not name an
     // unsubmitted form. Use the translated action when no headline was supplied.
-    dialogEl.setAttribute('aria-label', translate_hook('label.rsvp.title', data));
+    dialogEl.setAttribute('aria-label', translate_text('label.rsvp.title', data));
   } else if (dialogEl && content !== '') {
     dialogEl.setAttribute(
       'aria-label',
@@ -492,7 +494,7 @@ async function create_modal(
         .substring(0, 100),
     );
   } else if (dialogEl) {
-    dialogEl.setAttribute('aria-label', translate_hook('label.addtocalendar', data));
+    dialogEl.setAttribute('aria-label', translate_text('label.addtocalendar', data));
   }
   // add text content
   if (content !== '') {
@@ -585,7 +587,7 @@ async function create_modal(
     if (!button.label || button.label === '') {
       button.label = translate_hook('modal.button.default', data);
     }
-    modalButton.textContent = button.label;
+    modalButton.append(label_node(button.label));
     modalButtons!.append(modalButton);
     if (index === 0 && subEvents.length < 2 && keyboardTrigger) {
       modalButton.focus();

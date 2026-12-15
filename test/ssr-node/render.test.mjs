@@ -79,8 +79,8 @@ test('S-03b: customLabels overrides the SSR trigger label for object and JSON-st
   assert.ok(!objectInput.includes('Im Kalender speichern'), 'custom label wins over the locale pack');
 
   const stringInput = atcb_generate_ssr_html({ name: 'X', customLabels: '{"label.addtocalendar":"Custom [b]string[/b]"}' });
-  assert.ok(stringInput.includes('>Custom <b>string</b></span>'), 'JSON-string customLabels uses the same safe formatting as the client');
-  assert.ok(stringInput.includes('aria-label="Custom &lt;b&gt;string&lt;/b&gt;"'), 'formatted custom label remains attribute-safe');
+  assert.ok(stringInput.includes('>Custom <strong>string</strong></span>'), 'JSON-string customLabels uses the same safe formatting as the client');
+  assert.ok(stringInput.includes('aria-label="Custom string"'), 'formatted custom label has a plain accessible name');
 
   const explicit = atcb_generate_ssr_html({ name: 'X', label: 'Explicit label', customLabels: { 'label.addtocalendar': 'Custom label' } });
   assert.ok(explicit.includes('>Explicit label</span>'), 'explicit label retains precedence over customLabels');
@@ -192,8 +192,11 @@ test('S-09: attribute values and label text are escaped', () => {
   assert.ok(html.includes('x&lt;y &amp; z'), 'text escaping');
   assert.ok(!html.includes('<y & z'), 'no raw injection');
   const quoted = atcb_generate_ssr_html({ label: `Tom's "label" &amp; <br>` });
-  assert.ok(quoted.includes('aria-label="Tom&#39;s &quot;label&quot; &amp;amp; &lt;br&gt;"'), 'attributes encode both quote styles and literal entities');
-  assert.ok(quoted.includes(`>Tom's "label" &amp;amp; &lt;br&gt;</span>`), 'text nodes retain quotes without interpreting markup or existing entities');
+  assert.ok(quoted.includes('aria-label="Tom&#39;s &quot;label&quot; &amp;amp;"'), 'attributes encode both quote styles and literal entities');
+  assert.ok(quoted.includes(`>Tom's "label" &amp;amp; <br></span>`), 'plain breaks are rendered without interpreting existing entities');
+  const formatted = atcb_generate_ssr_html({ label: '[strong]Save[/strong]{br}{em} Later{/em}<br class="spacer"> [ol][li]One[/li][li]Two[/li][/ol]' });
+  assert.ok(formatted.includes('<strong>Save</strong><br><em> Later</em>&lt;br class="spacer"&gt; One<br>Two</span>'));
+  assert.ok(formatted.includes('aria-label="Save Later&lt;br class=&quot;spacer&quot;&gt; One Two"'));
 });
 
 test('S-10: unknown languages fall back to the english label', () => {
