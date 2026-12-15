@@ -78,6 +78,7 @@ Node security cases in `test/ssr-node/field-text.test.mjs` and
 - FIELD-04: URI fields cannot carry literal newlines
 - FIELD-05: cleanup preserves literal descriptions and variables without changing other fields
 - FIELD-06: cleanup preserves only complete, attribute-free break tags
+- FIELD-07: cleanup is stable and does not create formatting
 - ICAL-SEC-01: event text cannot inject a second VEVENT or property
 - ICAL-SEC-02: validation rejects newline-bearing URLs and attachment URLs
 - ICAL-SEC-03: custom variables cannot assemble script tags after cleanup
@@ -119,7 +120,8 @@ Description preservation cases also run in the default suite:
 ### Locale boundaries (`pro-locale-text.test.js`, `action-locale.test.mjs`)
 
 - PRO-LOCALE-01: RSVP renders loaded translations as text and preserves custom label formatting
-- PRO-LOCALE-02: the thank-you modal renders loaded translations as text and keeps its share icon
+- PRO-LOCALE-02: the share button keeps focus, shows literal copied feedback and resets its formatted label
+- PRO-LOCALE-03: closed inline RSVPs keep literal locale text, custom formatting and expiration precedence
 - ACTION-01: DOM-free calendar link generation needs no locale request
 - ACTION-02: DOM-free PRO generation still loads the event configuration
 

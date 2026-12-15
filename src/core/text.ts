@@ -17,7 +17,29 @@ function escape_html(value: string): string {
 const htmlBreak = /(<br\s*\/?>)/gi;
 
 function strip_tags_except_breaks(value: string): string {
-  return value.replace(/<[^<>]+>/g, (tag) => (tag.replace(htmlBreak, '') === '' ? tag : ''));
+  return value
+    .split(htmlBreak)
+    .map((part, index) => {
+      // Only break tokens from the original input can survive cleanup.
+      if (index % 2 !== 0 || !part.includes('<')) return part;
+      const text: string[] = [];
+      const openings: number[] = [];
+      for (const char of part) {
+        if (char === '<') openings.push(text.length);
+        if (char === '>') {
+          const opening = openings.pop();
+          if (opening !== undefined && opening < text.length - 1) {
+            text.length = opening;
+            continue;
+          }
+          // A retained closing bracket separates earlier openings from future text.
+          openings.length = 0;
+        }
+        text.push(char);
+      }
+      return text.join('');
+    })
+    .join('');
 }
 
 // Render supported pseudo HTML and plain breaks without accepting raw HTML attributes.

@@ -84,6 +84,16 @@ function show_submit_error(form: HTMLFormElement, errorEl: HTMLElement, msg: str
   errorEl.focus();
 }
 
+function pro_label_node(key: string, data: ATCBConfig, suffix = ''): Node {
+  const customLabel = data.customLabels?.[`${key}`];
+  if (!customLabel) return document.createTextNode(translate_hook(key, data, 'text') + suffix);
+  // Only explicit custom labels opt into the existing restricted format.
+  const template = document.createElement('template');
+  template.innerHTML = safe_html(customLabel);
+  if (suffix) template.content.append(suffix);
+  return template.content;
+}
+
 // FUNCTION TO GENERATE A THANK YOU NOTE
 async function generate_ty(hostEl: ShadowRoot | HTMLElement, dataObj: ATCBConfig): Promise<void> {
   let host = hostEl as ShadowRoot;
@@ -133,10 +143,7 @@ async function generate_ty(hostEl: ShadowRoot | HTMLElement, dataObj: ATCBConfig
       ${mailIcon}
       ${translate_html('label.share.email', data)}
     </a>
-    <button id="atcb-ty-share-copy" class="atcb-modal-btn atcb-modal-btn-primary atcb-modal-btn-border btn-flex">
-      ${copyIcon}
-      ${translate_html('label.share.copy', data)}
-    </button>
+    <button id="atcb-ty-share-copy" class="atcb-modal-btn atcb-modal-btn-primary atcb-modal-btn-border btn-flex"></button>
     </p>`;
   }
   // form, if type = form
@@ -196,13 +203,20 @@ async function generate_ty(hostEl: ShadowRoot | HTMLElement, dataObj: ATCBConfig
   // copy to clipboard, if type = share
   if (tyData.type === 'share') {
     const copyBtn = tyHost.getElementById('atcb-ty-share-copy') as HTMLButtonElement;
+    const icons = document.createElement('template');
+    icons.innerHTML = copyIcon + copiedIcon;
+    const copySvg = icons.content.firstElementChild!;
+    const copiedSvg = icons.content.lastElementChild!;
+    const showCopyLabel = (copied = false): void => {
+      const icon = copied ? copiedSvg : copySvg;
+      copyBtn.replaceChildren(icon.cloneNode(true), pro_label_node(copied ? 'label.share.copied' : 'label.share.copy', data, copied ? '!' : ''));
+    };
+    showCopyLabel();
     copyBtn.addEventListener('click', async function () {
       try {
         await copy_to_clipboard(tyData.url);
-        copyBtn.innerHTML = copiedIcon + translate_html('label.share.copied', data) + '!';
-        setTimeout(function () {
-          copyBtn.innerHTML = copyIcon + translate_html('label.share.copy', data);
-        }, 3000);
+        showCopyLabel(true);
+        setTimeout(showCopyLabel, 3000);
       } catch (error) {
         console.error('Error copying to clipboard:', error);
       }
@@ -450,11 +464,13 @@ async function generate_rsvp_form(host: ShadowRoot, data: ATCBConfig, hostEl: HT
       const list = create_atcbl(rsvpHost, false, true);
       rsvpInlineWrapper.append(list as HTMLDivElement);
     }
-    if (rsvpData.expired) {
-      rsvpInlineContent.innerHTML = '<div class="pro"><p>' + translate_html('label.rsvp.expired', data) + '</p></div>';
-      return;
-    } else if (rsvpData.bookedOut) {
-      rsvpInlineContent.innerHTML = '<div class="pro"><p>' + translate_html('label.rsvp.bookedout', data) + '</p></div>';
+    if (rsvpData.expired || rsvpData.bookedOut) {
+      const status = document.createElement('div');
+      status.classList.add('pro');
+      const message = document.createElement('p');
+      message.append(pro_label_node(rsvpData.expired ? 'label.rsvp.expired' : 'label.rsvp.bookedout', data));
+      status.append(message);
+      rsvpInlineContent.append(status);
       return;
     } else {
       rsvpInlineContent.innerHTML = rsvpContent;

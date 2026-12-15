@@ -97,10 +97,12 @@ its clear modes produce plain text or ICS text without HTML encoding.
 
 `secure_content` remains configuration cleanup: unsafe object keys are removed and
 legacy tag stripping is retained outside descriptions and custom-variable input.
-Only complete, attribute-free break tags survive tag cleanup. Date hover labels
+Only original, complete, attribute-free break tags survive tag cleanup. Date hover labels
 in the main button and subevent list render text nodes and renderer-owned breaks.
 RSVP and thank-you HTML fragments encode locale pack strings as text. Explicit
 custom labels at those boundaries retain the supported restricted formatting.
+Copy button states and closed inline RSVP statuses build their structure with DOM
+nodes and insert locale pack strings as text nodes.
 DOM-free `atcb_action` output uses registered locale packs and fallback text;
 locale asset loading is browser-only and separate from PRO configuration fetching.
 Descriptions remain literal through ingestion. Variables are substituted before all
