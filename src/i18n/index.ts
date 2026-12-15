@@ -227,9 +227,10 @@ function translate(identifier: string, language?: string): string {
 }
 
 // hook, which can be used to override all potential "hard" strings by setting the key as option key and the intended string as value
-function translate_hook(identifier: string, data: ATCBConfig): string {
+function translate_hook(identifier: string, data: ATCBConfig, asHtml = true): string {
   if (data.customLabels && data.customLabels[`${identifier}`] && data.customLabels[`${identifier}`] !== '') {
-    return safe_html(data.customLabels[`${identifier}`]!);
+    const label = data.customLabels[`${identifier}`]!;
+    return asHtml ? safe_html(label) : label;
   } else {
     return translate(identifier, (data.translationLocale as string) || data.language);
   }

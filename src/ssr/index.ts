@@ -22,8 +22,8 @@ import type { AddToCalendarButtonType } from '../types';
 import { icons, wcParams, wcProParams } from '../core/globals';
 import { rtlLanguages } from '../i18n/index';
 import { decorate_sizes } from '../core/sizes';
-import { officialAttributeName, legacyAttributeName } from '../compat/attributes';
-import { assert_no_script, escape_html, escape_html_text, safe_html, secure_url, strip_unsafe_keys } from '../core/text';
+import { officialAttributeName, legacyAttributeName, wcHostControlParams } from '../compat/attributes';
+import { assert_no_script, escape_html, escape_html_text, safe_html, secure_url, strip_tags_except_breaks, strip_unsafe_keys } from '../core/text';
 import { fetch_with_context } from '../core/fetch';
 import { groupOverviewSkeletonCss } from '../core/group-overview-skeleton';
 import { tzlib_get_offset } from 'timezones-ical-library';
@@ -40,6 +40,7 @@ const atcbSsrLabels: { [key: string]: string } = {};
 const atcbSsrRsvpLabels: { [key: string]: { title: string; expired: string; bookedout: string } } = {};
 
 const KNOWN_STYLES = ['default', 'simple', '3d', 'flat', 'round', 'neumorphism', 'text', 'date'];
+const hostAttributeNames = new Map<string, string>([...wcParams, ...wcHostControlParams].map((param) => [param, officialAttributeName(param)]));
 
 /**
  * Normalizes config keys to the internal camelCase form. Accepts the official
@@ -52,8 +53,8 @@ function normalizeConfig(config: AddToCalendarButtonType & { [key: string]: unkn
   const normalized: { [key: string]: unknown } = {};
   const priorities: { [key: string]: number } = {};
   const aliases = new Map<string, { key: string; priority: number }>();
-  // proKey is a control field handled separately from the regular WC param list.
-  for (const param of [...wcParams, 'proKey']) {
+  // publicEventOverview is shell metadata, not a component attribute.
+  for (const param of [...hostAttributeNames.keys(), 'publicEventOverview']) {
     // Object/API camelCase wins over the official attribute spelling, which in turn
     // wins over the legacy lowercased spelling, independent of input key order.
     aliases.set(legacyAttributeName(param), { key: param, priority: 1 });
@@ -69,10 +70,10 @@ function normalizeConfig(config: AddToCalendarButtonType & { [key: string]: unkn
       }
       continue;
     }
-    // Keep accepting punctuation-separated keys outside the declared component
-    // surface, as the previous SSR normalizer did.
+    // Keep older punctuation-separated aliases for supported fields, but never
+    // turn an unknown input key into an attribute.
     const normalizedKey = key.replace(/[-_]([a-z0-9])/g, (_, chr: string) => chr.toUpperCase());
-    if (!(normalizedKey in normalized)) normalized[`${normalizedKey}`] = value;
+    if ((hostAttributeNames.has(normalizedKey) || normalizedKey === 'publicEventOverview') && !Object.prototype.hasOwnProperty.call(normalized, normalizedKey)) normalized[`${normalizedKey}`] = value;
   }
   return normalized as AddToCalendarButtonType & { [key: string]: unknown };
 }
@@ -294,8 +295,8 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
   // custom styles: an external css file (scheme-checked like the client) and/or the
   // css variable overrides (html-stripped like the client does via secure_content)
   const customCss = typeof config.customCss === 'string' && config.customCss !== '' && secure_url(config.customCss, false) ? config.customCss : '';
-  const styleLight = typeof config.styleLight === 'string' ? config.styleLight.replace(/(\\r\\n|\\n|\\r)/g, '').replace(/(<(?!br)([^>]+)>)/gi, '') : '';
-  const styleDark = typeof config.styleDark === 'string' ? config.styleDark.replace(/(\\r\\n|\\n|\\r)/g, '').replace(/(<(?!br)([^>]+)>)/gi, '') : '';
+  const styleLight = typeof config.styleLight === 'string' ? strip_tags_except_breaks(config.styleLight.replace(/(\\r\\n|\\n|\\r)/g, '')) : '';
+  const styleDark = typeof config.styleDark === 'string' ? strip_tags_except_breaks(config.styleDark.replace(/(\\r\\n|\\n|\\r)/g, '')) : '';
   // buttonsList splits the button into one singleton per option (never for the date
   // style - the client rule). The client sorts options alphabetically in
   // decorate-options; mirror that here so the shell paints in the same order and
@@ -305,12 +306,14 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
   listOptions.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const oneOption = parsedOptions.length === 1;
 
-  // --- host attributes: every config key, serialized under its official name ---
+  // --- host attributes: supported client config and controls under official names ---
   const attributes: string[] = [];
   for (const [key, value] of Object.entries(config)) {
+    const name = hostAttributeNames.get(key);
+    if (name === undefined) continue;
     const serialized = serializeAttributeValue(value);
     if (serialized === null) continue;
-    attributes.push(`${officialAttributeName(key)}="${escape_html(serialized)}"`);
+    attributes.push(`${name}="${escape_html(serialized)}"`);
   }
 
   // A shell would flash a button that the client immediately hides. Keep the host
@@ -383,7 +386,7 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
 }
 
 /**
- * Renders the complete element HTML: host tag with all config attributes plus the
+ * Renders the complete element HTML: host tag with supported attributes plus the
  * declarative shadow DOM template carrying the shell. Drop the returned string into
  * server-rendered HTML; the client bundle takes over from there.
  */
@@ -414,9 +417,9 @@ async function generate_ssr_html_async(rawConfig: AddToCalendarButtonType & { [k
       if (truthyFlag(config.proOverride) && ['hideBranding', 'ty', 'rsvp'].includes(key)) continue;
       if (Object.prototype.hasOwnProperty.call(config, key)) merged[`${key}`] = config[`${key}`];
     }
-    // These two host controls intentionally live outside the PRO override allowlist:
-    // the client reads them directly to select and configure the public overview.
-    for (const key of ['groupOverview', 'groupOverviewConfig'] as const) {
+    // The host can select/configure the overview and signal reinitialization
+    // independently of the PRO override allowlist.
+    for (const key of ['groupOverview', 'groupOverviewConfig', 'instance'] as const) {
       if (Object.prototype.hasOwnProperty.call(config, key)) merged[`${key}`] = config[`${key}`];
     }
     if (config.rsvp && typeof config.rsvp === 'object' && Object.prototype.hasOwnProperty.call(config.rsvp, 'none')) delete merged.rsvp;

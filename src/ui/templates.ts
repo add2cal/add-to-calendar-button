@@ -20,6 +20,7 @@ import { set_sizes } from './positioning';
 import { debounce_leading } from '../core/util';
 import { translate_hook } from '../i18n/index';
 import { log_event } from '../core/events';
+import { htmlBreak } from '../core/text';
 import { generate_rsvp_form } from './pro';
 import { prepare_ics_link } from './ics-links';
 import type { ATCBConfig } from '../types';
@@ -166,17 +167,17 @@ function dateButtonMeta(data: ATCBConfig, subEventIn: string | number = 'all', f
   const fullTimeInfo = generate_timestring(data.dates!, data.formatLocale || data.language, subEvent as 'all' | number, false, false, forceFullDate);
   const hoverText = (function () {
     if ((subEvent !== 'all' && data.dates![`${subEvent}`]!.status === 'cancelled') || (subEvent === 'all' && data.allCancelled)) {
-      return translate_hook('date.status.cancelled', data);
+      return translate_hook('date.status.cancelled', data, false);
     }
     if (data.pastDateHandling !== 'none') {
       if ((subEvent === 'all' && data.allOverdue) || (subEvent !== 'all' && data.dates![`${subEvent}`]!.overdue)) {
-        return translate_hook('expired', data);
+        return translate_hook('expired', data, false);
       }
     }
     if (data.label && data.label !== '') {
       return data.label;
     }
-    return translate_hook('label.addtocalendar', data);
+    return translate_hook('label.addtocalendar', data, false);
   })();
   const cancelledInfo = (function () {
     if ((subEvent !== 'all' && data.dates![`${subEvent}`]!.status === 'cancelled') || (subEvent === 'all' && data.allCancelled)) {
@@ -246,7 +247,7 @@ function dateButtonContentTemplate(data: ATCBConfig, subEventIn: string | number
             : nothing
         }
       </div>
-      <div class="atcb-date-btn-hover">${unsafeHTML(hoverText as string)}</div>
+      <div class="atcb-date-btn-hover">${hoverText.split(htmlBreak).map((part, index) => (index % 2 === 0 ? part : html`<br />`))}</div>
     </div>
     ${!data.hideCheckmark && data.dates![`${subEvent}`]!.status !== 'cancelled' ? html`<div class="atcb-checkmark">${unsafeHTML(icons['checkmark']!)}</div>` : nothing}
     ${cancelledInfo === '' && (!data.dates![`${subEvent}`]!.overdue || data.pastDateHandling === 'none') ? html`<div class="atcb-date-btn-plus">${unsafeHTML(icons['plus']!)}</div>` : nothing}`;

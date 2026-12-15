@@ -33,6 +33,30 @@ function hasGroupOverviewSkeleton(html) {
   return /<div class="[^"]*\batcb-ssr-group-overview-skeleton\b[^"]*"[^>]*aria-hidden="true"/.test(html);
 }
 
+test('S-24: sync SSR emits only supported host attributes with normalized aliases and escaped values', () => {
+  const html = atcb_generate_ssr_html({ name: `Tom's "A & B" <meeting>`, startdate: '2050-06-14', 'start-date': '2050-06-15', prokey: 'demo', instance: 2, cspnonce: 'demoNonce', 'data-theme': 'blue' });
+  const hostTag = html.slice(0, html.indexOf('>'));
+  assert.ok(hostTag.includes(' name="Tom&#39;s &quot;A &amp; B&quot; &lt;meeting&gt;"'));
+  assert.ok(hostTag.includes(' start-date="2050-06-15"'));
+  assert.ok(hostTag.includes(' prokey="demo"'));
+  assert.ok(hostTag.includes(' instance="2"'));
+  assert.ok(hostTag.includes(' cspnonce="demoNonce"'));
+  assert.ok(!hostTag.includes(' data-theme='));
+});
+
+test('S-25: async SSR filters fetched attributes but retains shell capability and client controls', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(proEvtConfig({ public_event_overview: true, 'data-theme': 'blue', name: 'Planning & Review' })), { status: 200 }));
+  const html = await atcb_generate_ssr_html_async({ proKey: PRO_EVT_KEY, instance: '2', 'group-overview': true });
+  const hostTag = html.slice(0, html.indexOf('>'));
+  assert.ok(hasGroupOverviewSkeleton(html));
+  assert.ok(hostTag.includes(' name="Planning &amp; Review"'));
+  assert.ok(hostTag.includes(` prokey="${PRO_EVT_KEY}"`));
+  assert.ok(hostTag.includes(' group-overview="true"'));
+  assert.ok(hostTag.includes(' instance="2"'));
+  assert.ok(!hostTag.includes(' data-theme='));
+  assert.ok(!hostTag.includes(' public-event-overview='));
+});
+
 test('S-03: default shell carries host attributes (official kebab names), DSD template, styles and the real label', () => {
   const html = atcb_generate_ssr_html({ name: 'Launch', startDate: '2050-06-15', language: 'de', identifier: 'ssr-s03', iCalFileName: 'invite', useUserTZ: true });
   assert.ok(html.startsWith('<add-to-calendar-button class="add-to-calendar atcb-light"'), 'host tag with light mode class');
