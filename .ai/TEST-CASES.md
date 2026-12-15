@@ -116,6 +116,13 @@ Description preservation cases also run in the default suite:
 - DATE-LABEL-01: the main date hover label renders literal text and plain breaks
 - DATE-LABEL-02: subevent hover labels render the same text and break format for custom translations
 
+### Locale boundaries (`pro-locale-text.test.js`, `action-locale.test.mjs`)
+
+- PRO-LOCALE-01: RSVP renders loaded translations as text and preserves custom label formatting
+- PRO-LOCALE-02: the thank-you modal renders loaded translations as text and keeps its share icon
+- ACTION-01: DOM-free calendar link generation needs no locale request
+- ACTION-02: DOM-free PRO generation still loads the event configuration
+
 Also part of the default run (long-standing quick tests):
 
 - `test/wc-tests/wc-load.test.js`: has a generated button id and shadowDom element

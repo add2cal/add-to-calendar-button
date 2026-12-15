@@ -167,17 +167,17 @@ function dateButtonMeta(data: ATCBConfig, subEventIn: string | number = 'all', f
   const fullTimeInfo = generate_timestring(data.dates!, data.formatLocale || data.language, subEvent as 'all' | number, false, false, forceFullDate);
   const hoverText = (function () {
     if ((subEvent !== 'all' && data.dates![`${subEvent}`]!.status === 'cancelled') || (subEvent === 'all' && data.allCancelled)) {
-      return translate_hook('date.status.cancelled', data, false);
+      return translate_hook('date.status.cancelled', data, 'text');
     }
     if (data.pastDateHandling !== 'none') {
       if ((subEvent === 'all' && data.allOverdue) || (subEvent !== 'all' && data.dates![`${subEvent}`]!.overdue)) {
-        return translate_hook('expired', data, false);
+        return translate_hook('expired', data, 'text');
       }
     }
     if (data.label && data.label !== '') {
       return data.label;
     }
-    return translate_hook('label.addtocalendar', data, false);
+    return translate_hook('label.addtocalendar', data, 'text');
   })();
   const cancelledInfo = (function () {
     if ((subEvent !== 'all' && data.dates![`${subEvent}`]!.status === 'cancelled') || (subEvent === 'all' && data.allCancelled)) {

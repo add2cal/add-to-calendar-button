@@ -99,6 +99,10 @@ its clear modes produce plain text or ICS text without HTML encoding.
 legacy tag stripping is retained outside descriptions and custom-variable input.
 Only complete, attribute-free break tags survive tag cleanup. Date hover labels
 in the main button and subevent list render text nodes and renderer-owned breaks.
+RSVP and thank-you HTML fragments encode locale pack strings as text. Explicit
+custom labels at those boundaries retain the supported restricted formatting.
+DOM-free `atcb_action` output uses registered locale packs and fallback text;
+locale asset loading is browser-only and separate from PRO configuration fetching.
 Descriptions remain literal through ingestion. Variables are substituted before all
 description copies are derived; other variable destinations retain legacy cleanup.
 `description_html` recognizes formatting on the original input, then decodes named/numeric

@@ -1,4 +1,4 @@
-import { safe_html } from '../core/text';
+import { escape_html_text, safe_html } from '../core/text';
 import { resolve_script_base } from '../core/script-base';
 import { resolve_style_source } from '../core/style-source';
 import { atcbVersion } from '../core/globals';
@@ -227,13 +227,17 @@ function translate(identifier: string, language?: string): string {
 }
 
 // hook, which can be used to override all potential "hard" strings by setting the key as option key and the intended string as value
-function translate_hook(identifier: string, data: ATCBConfig, asHtml = true): string {
-  if (data.customLabels && data.customLabels[`${identifier}`] && data.customLabels[`${identifier}`] !== '') {
-    const label = data.customLabels[`${identifier}`]!;
-    return asHtml ? safe_html(label) : label;
-  } else {
-    return translate(identifier, (data.translationLocale as string) || data.language);
-  }
+function translate_hook(identifier: string, data: ATCBConfig, mode: 'legacy' | 'text' | 'html' = 'legacy'): string {
+  const customLabel = data.customLabels?.[`${identifier}`];
+  if (customLabel) return mode === 'text' ? customLabel : safe_html(customLabel);
+  const label = translate(identifier, (data.translationLocale as string) || data.language);
+  return mode === 'html' ? escape_html_text(label) : label;
 }
 
-export { translate_hook, translate, register_locale, ensure_locale, availableLanguages, rtlLanguages, i18nStrings };
+// HTML fragments treat locale packs as text, while explicit custom labels keep
+// their existing restricted formatting.
+function translate_html(identifier: string, data: ATCBConfig): string {
+  return translate_hook(identifier, data, 'html');
+}
+
+export { translate_hook, translate_html, translate, register_locale, ensure_locale, availableLanguages, rtlLanguages, i18nStrings };
