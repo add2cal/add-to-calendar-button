@@ -203,6 +203,9 @@ test('S-09: attribute values and label text are escaped', () => {
     const formatted = atcb_generate_ssr_html({ buttonStyle, buttonsList, options: ['google'], label: '[strong]Save[/strong]{br}{em}Later{/em}<BR />Today<br class="spacer">' });
     assert.ok(formatted.includes(`>Save<br>Later<br>Today&lt;br class="spacer"&gt;</${endTag}>`), `${buttonStyle} label contains text and breaks only (buttonsList: ${buttonsList})`);
     assert.ok(formatted.includes('aria-label="Save Later Today&lt;br class=&quot;spacer&quot;&gt;"'));
+    const literal = atcb_generate_ssr_html({ buttonStyle, buttonsList, options: ['google'], label: 'Save [Team<br>Workshop] [<br class="wide] <br>">] [b]Room<BR />Two' });
+    assert.ok(literal.includes(`>Save [Team<br>Workshop] [&lt;br class="wide] &lt;br&gt;"&gt;] [b]Room<br>Two</${endTag}>`), `${buttonStyle} preserves standalone breaks in literal text only`);
+    assert.ok(literal.includes('aria-label="Save [Team Workshop] [&lt;br class=&quot;wide] &lt;br&gt;&quot;&gt;] [b]Room Two"'));
   }
 });
 

@@ -8,9 +8,7 @@ type Label = string | LabelPart[];
 type LabelPack = Record<string, LabelPart[] | undefined>;
 type LabelMode = 'phrasing' | 'flow' | 'breaks';
 
-// Read complete candidates, including unsupported ones, without interpreting HTML
-// or decoding entities. Only the exact forms below can produce elements.
-const candidates = /<\/?[a-z]|\[[^\][\r\n]*\]|\{[^{}\r\n]*\}/gi;
+// Only exact forms can produce elements. No HTML interpretation or entity decoding.
 const literalBreak = /^<br\s*\/?>$/i;
 const pseudoBreak = /^(?:\[br\s?\/?\]|\{br\s?\/?\})$/i;
 const rawPair = /^<(\/?)(b|i|strong|ol|li)>$/i;
@@ -54,13 +52,36 @@ function angleEnd(value: string, from: number): number {
   return value.length;
 }
 
+// Rejected spans stay literal except for standalone breaks. Consume whole angle
+// tokens even if a bracket in an attribute ended the pseudo candidate early.
+function append_literal(parts: LabelPart[], value: string, start: number, end: number): number {
+  const search = /<\/?[a-z]/iy;
+  for (let index = start; index < end;) {
+    search.lastIndex = index;
+    if (!search.test(value)) {
+      index++;
+      continue;
+    }
+    const tagEnd = angleEnd(value, search.lastIndex);
+    end = Math.max(end, tagEnd);
+    if (literalBreak.test(value.slice(index, tagEnd))) {
+      if (start < index) parts.push(value.slice(start, index));
+      parts.push({ tag: 'br' });
+      start = tagEnd;
+    }
+    index = tagEnd;
+  }
+  if (start < end) parts.push(value.slice(start, end));
+  return end;
+}
+
 function parse_label(value: string): LabelPart[] {
   const root: LabelPart[] = [];
   const stack: Frame[] = [];
   const top = () => stack[stack.length - 1];
   const children = () => top()?.children ?? root;
   let end = 0;
-  const search = new RegExp(candidates);
+  const search = /<\/?[a-z]|\[[^\][\r\n]*\]|\{[^{}\r\n]*\}/gi;
   for (let match = search.exec(value); match; match = search.exec(value)) {
     if (match.index > end) children().push(value.slice(end, match.index));
     end = match[0].startsWith('<') ? angleEnd(value, search.lastIndex) : search.lastIndex;
@@ -77,7 +98,11 @@ function parse_label(value: string): LabelPart[] {
     const marker = delimiter + name;
     const frame = top();
     if (!tag || (pair![1] && marker !== frame?.marker)) {
-      children().push(token);
+      if (delimiter === '<' || !token.includes('<')) children().push(token);
+      else {
+        end = append_literal(children(), value, match.index, end);
+        search.lastIndex = end;
+      }
     } else if (!pair![1]) {
       // Bound the depth of subsequent tree walks; extreme nesting stays text.
       if (stack.length === 32) return [value];
@@ -99,9 +124,9 @@ function parse_label(value: string): LabelPart[] {
     }
   }
   if (end < value.length) children().push(value.slice(end));
-  // An unmatched opening token remains literal, along with its unfinished span.
+  // An unmatched opening token does not apply formatting to its unfinished span.
   const unfinished = stack[0];
-  if (unfinished) root.push(value.slice(unfinished.start));
+  if (unfinished) append_literal(root, value, unfinished.start, value.length);
   return root;
 }
 

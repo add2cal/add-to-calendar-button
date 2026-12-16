@@ -20,6 +20,10 @@ describe('Date hover labels', () => {
   it('DATE-LABEL-01: explicit date hover labels render only text and breaks', async () => {
     const { shadow } = await mountAtcb({ ...dateConfig, label: 'R&D &amp; Planning<BR />Part Two{br}Final &lt;br&gt; [b]notes[/b]' });
     expectLabel(shadow.querySelector('.atcb-date-btn-hover'));
+    const literal = await mountAtcb({ ...dateConfig, label: 'Save [Team<br>Workshop] [<br class="wide] <br>">] [b]Room<BR />Two' });
+    const hover = literal.shadow.querySelector('.atcb-date-btn-hover');
+    expect(hover.textContent).to.equal('Save [TeamWorkshop] [<br class="wide] <br>">] [b]RoomTwo');
+    expect(Array.from(hover.children, (element) => element.outerHTML)).to.deep.equal(['<br>', '<br>']);
   });
 
   it('DATE-LABEL-02: subevent hover labels use the same formatting for custom translations', async () => {
