@@ -73,14 +73,14 @@ function secure_content(data: unknown, isJSON = true): unknown {
   if (isJSON) {
     const parsed = JSON.parse(JSON.stringify(data)) as unknown;
     strip_unsafe_keys(parsed);
-    // Descriptions and variables stay raw until destination-specific encoding.
+    // Keep source strings for descriptions, variables, and the label-specific ingestion policy.
     const clean = (value: unknown, preserve = false): unknown => {
       if (typeof value === 'string') return preserve ? value : strip_tags_except_breaks(value);
       if (Array.isArray(value)) {
         return value.map((child) => clean(child, preserve));
       }
       if (value && typeof value === 'object') {
-        return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, clean(child, preserve || key === 'description' || key === 'customVar')]));
+        return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, clean(child, preserve || key === 'description' || key === 'customVar' || key === 'label' || key === 'customLabels' || key === 'headline' || key === 'button_label')]));
       }
       return value;
     };
@@ -105,6 +105,11 @@ function strip_unsafe_keys(node: unknown): unknown {
     strip_unsafe_keys(value);
   }
   return node;
+}
+
+function parse_object_attribute(value: string): unknown {
+  const json = value.trim();
+  return strip_unsafe_keys(JSON.parse(json.startsWith('{') ? json : `{${json}}`));
 }
 
 // SHARED FUNCTION TO SECURE URLS
@@ -280,4 +285,4 @@ function format_ical_lines(content: string): string {
   return result.join('\r\n');
 }
 
-export { escape_html, escape_html_text, htmlBreak, strip_tags_except_breaks, safe_html, description_html, assert_no_script, secure_content, secure_url, strip_unsafe_keys, rewrite_html_elements, rewrite_ical_text, format_ical_lines };
+export { escape_html, escape_html_text, htmlBreak, strip_tags_except_breaks, safe_html, description_html, assert_no_script, secure_content, secure_url, strip_unsafe_keys, parse_object_attribute, rewrite_html_elements, rewrite_ical_text, format_ical_lines };

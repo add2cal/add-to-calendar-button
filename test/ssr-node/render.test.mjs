@@ -78,9 +78,10 @@ test('S-03b: customLabels overrides the SSR trigger label for object and JSON-st
   assert.ok(objectInput.includes('aria-label="Custom object label"'), 'object customLabels value reaches the accessible label');
   assert.ok(!objectInput.includes('Im Kalender speichern'), 'custom label wins over the locale pack');
 
-  const stringInput = atcb_generate_ssr_html({ name: 'X', customLabels: '{"label.addtocalendar":"Custom [b]string[/b]"}' });
-  assert.ok(stringInput.includes('>Custom <b>string</b></span>'), 'JSON-string customLabels uses the same safe formatting as the client');
-  assert.ok(stringInput.includes('aria-label="Custom &lt;b&gt;string&lt;/b&gt;"'), 'formatted custom label remains attribute-safe');
+  const stringInput = atcb_generate_ssr_html({ name: 'X', customLabels: '{"label.addtocalendar":"[ol][li]<b>Custom</b>[/li][li]<i>string</i>{br}Later[/li][/ol]"}' });
+  const visible = stringInput.match(/<span class="atcb-text"[^>]*>(.*?)<\/span>/)?.[1];
+  assert.equal(visible?.trim(), '<strong>Custom</strong> <em>string</em><br>Later');
+  assert.ok(stringInput.includes('aria-label="Custom string Later"'), 'formatted custom label has a plain accessible name');
 
   const explicit = atcb_generate_ssr_html({ name: 'X', label: 'Explicit label', customLabels: { 'label.addtocalendar': 'Custom label' } });
   assert.ok(explicit.includes('>Explicit label</span>'), 'explicit label retains precedence over customLabels');
@@ -192,8 +193,29 @@ test('S-09: attribute values and label text are escaped', () => {
   assert.ok(html.includes('x&lt;y &amp; z'), 'text escaping');
   assert.ok(!html.includes('<y & z'), 'no raw injection');
   const quoted = atcb_generate_ssr_html({ label: `Tom's "label" &amp; <br>` });
-  assert.ok(quoted.includes('aria-label="Tom&#39;s &quot;label&quot; &amp;amp; &lt;br&gt;"'), 'attributes encode both quote styles and literal entities');
-  assert.ok(quoted.includes(`>Tom's "label" &amp;amp; &lt;br&gt;</span>`), 'text nodes retain quotes without interpreting markup or existing entities');
+  assert.ok(quoted.includes('aria-label="Tom&#39;s &quot;label&quot; &amp;amp;"'), 'attributes encode both quote styles and literal entities');
+  assert.ok(quoted.includes(`>Tom's "label" &amp;amp; <br></span>`), 'plain breaks are rendered without interpreting existing entities');
+  for (const [buttonStyle, endTag, buttonsList] of [
+    ['default', 'span', false],
+    ['date', 'div', false],
+    ['default', 'span', true],
+  ]) {
+    const formatted = atcb_generate_ssr_html({ buttonStyle, buttonsList, options: ['google'], label: '[strong]Save[/strong]{br}{em}Later{/em}<BR />Today<br class="spacer">' });
+    assert.ok(formatted.includes(`>Save<br>Later<br>Today&lt;br class="spacer"&gt;</${endTag}>`), `${buttonStyle} label contains text and breaks only (buttonsList: ${buttonsList})`);
+    assert.ok(formatted.includes('aria-label="Save Later Today&lt;br class=&quot;spacer&quot;&gt;"'));
+    const literal = atcb_generate_ssr_html({ buttonStyle, buttonsList, options: ['google'], label: 'Save [Team<br>Workshop] [<br class="wide] <br>">] [b]Room<BR />Two' });
+    assert.ok(literal.includes(`>Save [Team<br>Workshop] [&lt;br class="wide] &lt;br&gt;"&gt;] [b]Room<br>Two</${endTag}>`), `${buttonStyle} preserves standalone breaks in literal text only`);
+    assert.ok(literal.includes('aria-label="Save [Team Workshop] [&lt;br class=&quot;wide] &lt;br&gt;&quot;&gt;] [b]Room Two"'));
+    for (const [open, close] of [
+      ['[li]', '[/li]'],
+      ['[ol]', '[/ol]'],
+      ['[b]'.repeat(33), '[/b]'.repeat(33)],
+    ]) {
+      const rejected = atcb_generate_ssr_html({ buttonStyle, buttonsList, options: ['google'], label: `Save ${open}Room<br>Two${close}` });
+      assert.ok(rejected.includes(`>Save ${open}Room<br>Two${close}</${endTag}>`), `${buttonStyle} preserves a break in rejected formatting: ${open}`);
+      assert.ok(rejected.includes(`aria-label="Save ${open}Room Two${close}"`));
+    }
+  }
 });
 
 test('S-10: unknown languages fall back to the english label', () => {

@@ -3,7 +3,7 @@ import { getOptionStates } from '../core/store';
 import { toggle } from '../ui/control';
 import { saved_hook } from '../core/util';
 import { create_modal } from '../ui/generate';
-import { translate_hook } from '../i18n/index';
+import { translate_hook, translate_html } from '../i18n/index';
 import { generate_ical, subscribe_ical } from './ical';
 import { generate_google, subscribe_google } from './google';
 import { generate_msteams } from './msteams';
@@ -34,7 +34,7 @@ async function generate_links(host: ShadowRoot, type: string, data: ATCBConfig, 
   if (subEvent !== 'all') {
     // for cancelled dates, we show a modal - except for iCal, where we can send Cancel-ics-files
     if (data.dates![`${subEvent}`]!.status === 'cancelled' && linkType !== 'ical') {
-      create_modal(host, data, 'warning', translate_hook('date.status.cancelled', data), translate_hook('date.status.cancelled_cta', data), [] as unknown as never[], [] as unknown as never[], keyboardTrigger);
+      create_modal(host, data, 'warning', translate_hook('date.status.cancelled', data), translate_html('date.status.cancelled_cta', data, true), [] as unknown as never[], [] as unknown as never[], keyboardTrigger);
     } else {
       // in some cases, we want to inform the user about specifics for the link type, before actually following the link
       if (!skipDoubleLink) {
@@ -110,7 +110,7 @@ function generate_multidate_links(host: ShadowRoot, type: string, linkType: stri
     for (let i = 0; i < data.dates!.length; i++) {
       individualButtons.push(i + 1);
     }
-    create_modal(host, data, type, translate_hook('modal.multidate.h', data), translate_hook('modal.multidate.text', data), [] as unknown as never[], individualButtons as unknown as never[], keyboardTrigger);
+    create_modal(host, data, type, translate_hook('modal.multidate.h', data), translate_html('modal.multidate.text', data, true), [] as unknown as never[], individualButtons as unknown as never[], keyboardTrigger);
   }
 }
 

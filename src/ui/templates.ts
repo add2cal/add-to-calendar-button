@@ -18,16 +18,19 @@ import { generate_time } from '../core/dates';
 import { generate_timestring } from '../core/date-display';
 import { set_sizes } from './positioning';
 import { debounce_leading } from '../core/util';
-import { translate_hook } from '../i18n/index';
+import { translate_hook, translate_text } from '../i18n/index';
 import { log_event } from '../core/events';
-import { htmlBreak } from '../core/text';
+import { label_text } from '../core/label';
+import { config_labels } from '../core/config-labels';
+import type { Label, LabelMode } from '../core/label';
+import { label_node } from './label';
 import { generate_rsvp_form } from './pro';
 import { prepare_ics_link } from './ics-links';
 import type { ATCBConfig } from '../types';
 
 // ---------- label content helpers (trigger / singleton path) ----------
 
-function defaultTriggerText(data: ATCBConfig): string {
+function defaultTriggerText(data: ATCBConfig): Label {
   if (data.pastDateHandling != 'none') {
     let allOverdue = true;
     for (let i = 0; i < data.dates!.length; i++) {
@@ -43,7 +46,7 @@ function defaultTriggerText(data: ATCBConfig): string {
   return translate_hook('label.addtocalendar', data);
 }
 
-function labelText(data: ATCBConfig, type: string, text: string): string {
+function labelText(data: ATCBConfig, type: string, text: Label): Label {
   if (text !== '') return text;
   if (data.options!.length === 1 || type === 'trigger') {
     return defaultTriggerText(data);
@@ -54,14 +57,16 @@ function labelText(data: ATCBConfig, type: string, text: string): string {
   return translate_hook(type, data);
 }
 
-function labelAriaLabel(data: ATCBConfig, type: string, text: string, oneOption: boolean): string {
+function labelAriaLabel(data: ATCBConfig, type: string, text: Label, oneOption: boolean, option: string): string {
   if (oneOption) {
-    return translate_hook('label.addtocalendar', data) + ' (' + translate_hook(type, data) + '): ' + data.name;
+    const optionText = translate_text(option, data);
+    const visible = label_text(text);
+    return (visible === optionText ? visible : visible + ' (' + optionText + ')') + ': ' + data.name;
   }
   if (type === 'trigger') {
-    return text + ': ' + data.name;
+    return label_text(text) + ': ' + data.name;
   }
-  return text;
+  return label_text(text);
 }
 
 function iconTemplate(type: string): TemplateResult {
@@ -136,7 +141,7 @@ function dateButtonDescription(data: ATCBConfig, subEvent: number, fullTimeInfo:
   // tech without replacing the visible content that forms the control's name.
   const parts: string[] = [];
   if (oneOption) {
-    parts.push(translate_hook(data.options![0] as string, data));
+    parts.push(translate_text(data.options![0] as string, data));
   }
   const detailedTimeInfo = (function () {
     const withYear = generate_timestring(data.dates!, data.formatLocale || data.language, subEvent, false, false, true);
@@ -152,7 +157,7 @@ function dateButtonDescription(data: ATCBConfig, subEvent: number, fullTimeInfo:
     parts.push(data.dates![`${subEvent}`]!.location as string);
   }
   if (data.recurrence && data.recurrence !== '') {
-    parts.push(translate_hook('recurring', data));
+    parts.push(translate_text('recurring', data));
   }
   return parts.join(', ');
 }
@@ -165,19 +170,17 @@ function dateButtonMeta(data: ATCBConfig, subEventIn: string | number = 'all', f
     subEvent = 0;
   }
   const fullTimeInfo = generate_timestring(data.dates!, data.formatLocale || data.language, subEvent as 'all' | number, false, false, forceFullDate);
-  const hoverText = (function () {
+  const hoverLabel = (function (): { text: Label; mode?: LabelMode } {
     if ((subEvent !== 'all' && data.dates![`${subEvent}`]!.status === 'cancelled') || (subEvent === 'all' && data.allCancelled)) {
-      return translate_hook('date.status.cancelled', data, 'text');
+      return { text: translate_hook('date.status.cancelled', data) };
     }
     if (data.pastDateHandling !== 'none') {
       if ((subEvent === 'all' && data.allOverdue) || (subEvent !== 'all' && data.dates![`${subEvent}`]!.overdue)) {
-        return translate_hook('expired', data, 'text');
+        return { text: translate_hook('expired', data) };
       }
     }
-    if (data.label && data.label !== '') {
-      return data.label;
-    }
-    return translate_hook('label.addtocalendar', data, 'text');
+    const explicit = config_labels(data)?.explicit;
+    return explicit ? { text: explicit, mode: 'breaks' } : { text: translate_hook('label.addtocalendar', data) };
   })();
   const cancelledInfo = (function () {
     if ((subEvent !== 'all' && data.dates![`${subEvent}`]!.status === 'cancelled') || (subEvent === 'all' && data.allCancelled)) {
@@ -185,12 +188,7 @@ function dateButtonMeta(data: ATCBConfig, subEventIn: string | number = 'all', f
     }
     return '';
   })();
-  const recurringString = (function () {
-    if (fullTimeInfo.length === 0) {
-      return translate_hook('recurring', data) + ' &#x27F3;';
-    }
-    return '&#x27F3;';
-  })();
+  const recurringString = fullTimeInfo.length === 0 ? translate_hook('recurring', data) : '';
   let subEventAll = false;
   if (subEvent === 'all') {
     subEvent = 0;
@@ -204,11 +202,11 @@ function dateButtonMeta(data: ATCBConfig, subEventIn: string | number = 'all', f
     }
     subEventAll = true;
   }
-  return { subEvent: subEvent as number, subEventAll, fullTimeInfo, hoverText, cancelledInfo, recurringString };
+  return { subEvent: subEvent as number, subEventAll, fullTimeInfo, hoverLabel, cancelledInfo, recurringString };
 }
 
 function dateButtonContentTemplate(data: ATCBConfig, subEventIn: string | number = 'all', forceFullDate: boolean = false): TemplateResult {
-  const { subEvent, subEventAll, fullTimeInfo, hoverText, cancelledInfo, recurringString } = dateButtonMeta(data, subEventIn, forceFullDate);
+  const { subEvent, subEventAll, fullTimeInfo, hoverLabel, cancelledInfo, recurringString } = dateButtonMeta(data, subEventIn, forceFullDate);
   const startDate = new Date(generate_time(data.dates![`${subEvent}`]!).start);
   const allDay = generate_time(data.dates![`${subEvent}`]!).allday;
   const timeZone = data.dates![`${subEvent}`]!.timeZone;
@@ -227,7 +225,7 @@ function dateButtonContentTemplate(data: ATCBConfig, subEventIn: string | number
         ${
           hasLocationLine
             ? cancelledInfo != ''
-              ? html`<div class="atcb-date-btn-content atcb-date-btn-cancelled">${cancelledInfo}</div>`
+              ? html`<div class="atcb-date-btn-content atcb-date-btn-cancelled">${label_node(cancelledInfo)}</div>`
               : html`<div class="atcb-date-btn-content">
                 <span class="atcb-date-btn-content-icon">${unsafeHTML(icons['pin']!)}</span>
                 <span class="atcb-date-btn-content-location">${data.dates![`${subEvent}`]!.location as string}</span>
@@ -241,13 +239,13 @@ function dateButtonContentTemplate(data: ATCBConfig, subEventIn: string | number
             ? html`<div class="atcb-date-btn-content">
               <span class="atcb-date-btn-content-icon">${unsafeHTML(icons['clock']!)}</span>
               <span class="atcb-date-btn-content-text">
-                ${fullTimeInfo.map((block: string) => html`<span>${block}</span>`)}${data.recurrence != null && data.recurrence != '' ? html`<span>${unsafeHTML(recurringString)}</span>` : nothing}
+                ${fullTimeInfo.map((block: string) => html`<span>${block}</span>`)}${data.recurrence != null && data.recurrence != '' ? html`<span>${recurringString ? label_node(recurringString) : nothing}${recurringString ? ' ' : nothing}⟳</span>` : nothing}
               </span>
             </div>`
             : nothing
         }
       </div>
-      <div class="atcb-date-btn-hover">${hoverText.split(htmlBreak).map((part, index) => (index % 2 === 0 ? part : html`<br />`))}</div>
+      <div class="atcb-date-btn-hover">${label_node(hoverLabel.text, hoverLabel.mode)}</div>
     </div>
     ${!data.hideCheckmark && data.dates![`${subEvent}`]!.status !== 'cancelled' ? html`<div class="atcb-checkmark">${unsafeHTML(icons['checkmark']!)}</div>` : nothing}
     ${cancelledInfo === '' && (!data.dates![`${subEvent}`]!.overdue || data.pastDateHandling === 'none') ? html`<div class="atcb-date-btn-plus">${unsafeHTML(icons['plus']!)}</div>` : nothing}`;
@@ -268,22 +266,18 @@ function buttonTemplate(host: ShadowRoot, data: ATCBConfig): TemplateResult {
     // id rules: singleton buttons carry the identifier; buttonsList entries append the option
     const buttonId = oneOption && data.buttonsList ? data.identifier + '-' + option : (data.identifier as string);
     // label text (buttonsList with multiple options uses the option label)
-    const label = (function () {
-      if (oneOption && data.buttonsList && data.options!.length > 1) {
-        return translate_hook(`${data.options![`${index}`]}`, data);
-      }
-      return data.label;
-    })();
+    const optionLabel = oneOption && data.buttonsList && data.options!.length > 1 ? translate_hook(`${data.options![`${index}`]}`, data) : undefined;
+    const explicit = optionLabel === undefined ? config_labels(data)?.explicit : undefined;
     // label-content type coercion: non-buttonsList singletons render like a trigger
     const contentType = oneOption ? (!data.buttonsList ? 'trigger' : option) : 'trigger';
-    const text = labelText(data, contentType, label ?? '');
+    const text = labelText(data, contentType, optionLabel ?? explicit ?? '');
     const showText = ((contentType === 'trigger' || oneOption) && !data.hideTextLabelButton) || (!oneOption && contentType !== 'trigger' && !data.hideTextLabelList);
     // listener wiring mirrors generate_label: singletons (incl. date style) get the
     // option handlers, everything else the trigger handlers
     const handlers = oneOption ? singletonListeners(host, data, option) : triggerListeners(host, data, 'trigger');
     const interactive = !data.blockInteraction;
     const meta = isDate ? dateButtonMeta(data, 'all', false) : null;
-    const ariaLabel = labelAriaLabel(data, contentType, text, oneOption);
+    const ariaLabel = labelAriaLabel(data, contentType, text, oneOption, option);
     const dateDescription = isDate ? dateButtonDescription(data, meta!.subEvent, meta!.fullTimeInfo, oneOption) : '';
     return html`<div class="atcb-button-wrapper${data.rtl ? ' atcb-rtl' : ''}" part="atcb-button-wrapper">
       <button
@@ -304,7 +298,7 @@ function buttonTemplate(host: ShadowRoot, data: ATCBConfig): TemplateResult {
         @click=${interactive && 'click' in handlers ? handlers.click : nothing}
       >
         ${isDate ? dateButtonContentTemplate(data, 'all', false) : nothing}
-        ${!isDate && !data.hideIconButton ? iconTemplate(contentType === 'trigger' ? 'trigger' : option) : nothing}${!isDate && showText ? html`<span class="atcb-text" part=${contentType === 'trigger' ? 'atcb-button-text' : 'atcb-list-text'}>${text}</span>` : nothing}
+        ${!isDate && !data.hideIconButton ? iconTemplate(contentType === 'trigger' ? 'trigger' : option) : nothing}${!isDate && showText ? html`<span class="atcb-text" part=${contentType === 'trigger' ? 'atcb-button-text' : 'atcb-list-text'}>${label_node(text, explicit ? 'breaks' : 'phrasing')}</span>` : nothing}
         ${!isDate && contentType === 'trigger' && !oneOption && !data.buttonsList && !data.hideTextLabelButton ? html`<div class="atcb-chevron" part="atcb-button-chevron">${unsafeHTML(icons['chevron']!)}</div>` : nothing}
         ${!oneOption ? html`<div class="atcb-dropdown-anchor"></div>` : nothing}
         ${!data.hideCheckmark && !data.hideTextLabelButton && !data.buttonsList && !data.disabled && !data.allCancelled ? html`<div class="atcb-checkmark">${unsafeHTML(icons['checkmark']!)}</div>` : nothing}

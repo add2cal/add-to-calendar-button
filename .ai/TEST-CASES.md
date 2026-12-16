@@ -77,8 +77,9 @@ Node security cases in `test/ssr-node/field-text.test.mjs` and
 - FIELD-03: script tags are rejected in nested field values
 - FIELD-04: URI fields cannot carry literal newlines
 - FIELD-05: cleanup preserves literal descriptions and variables without changing other fields
-- FIELD-06: cleanup preserves only complete, attribute-free break tags
+- FIELD-06: config labels compile to text and tokens before host projection
 - FIELD-07: cleanup is stable and does not create formatting
+- FIELD-08: shipped, registered and fetched locale packs share the token policy
 - ICAL-SEC-01: event text cannot inject a second VEVENT or property
 - ICAL-SEC-02: validation rejects newline-bearing URLs and attachment URLs
 - ICAL-SEC-03: custom variables cannot assemble script tags after cleanup
@@ -114,12 +115,14 @@ Description preservation cases also run in the default suite:
 
 ### Date hover labels (`date-hover-label.test.js`)
 
-- DATE-LABEL-01: the main date hover label renders literal text and plain breaks
-- DATE-LABEL-02: subevent hover labels render the same text and break format for custom translations
+- DATE-LABEL-01: explicit date hover labels render only text and breaks
+- DATE-LABEL-02: subevent hover labels use the same formatting for custom translations
+- DATE-LABEL-03: explicit subevent hover labels render only text and breaks
+- LABEL-01: explicit and option labels use distinct markup and plain accessible names
 
 ### Locale boundaries (`pro-locale-text.test.js`, `action-locale.test.mjs`)
 
-- PRO-LOCALE-01: RSVP renders loaded translations as text and preserves custom label formatting
+- PRO-LOCALE-01: RSVP applies the same formatting to locale packs and custom labels
 - PRO-LOCALE-02: the share button keeps focus, shows literal copied feedback and resets its formatted label
 - PRO-LOCALE-03: closed inline RSVPs keep literal locale text, custom formatting and expiration precedence
 - ACTION-01: DOM-free calendar link generation needs no locale request

@@ -23,7 +23,7 @@
       "ical": {
         "h": "Abra o seu browser",
         "text": "Infelizmente, os navegadores em tampas têm problemas com a forma como geramos o ficheiro de calendário.",
-        "steps": "<ol><li><strong>Abrir outro browser</strong> en tu smartphone, ...</li><li>Use a função <forte>colar</strong> para continuar.</li></ol>"
+        "steps": "<ol><li><strong>Abrir outro browser</strong> en tu smartphone, ...</li><li>Use a função <strong>colar</strong> para continuar.</li></ol>"
       }
     },
     "clipboard": {
@@ -34,7 +34,7 @@
       "ical": {
         "h": "Safari aberto",
         "text": "Infelizmente, o iOS tem alguns problemas para gerar e abrir o arquivo de calendário fora do Safari.",
-        "steps": "<ol><li><strong>Safari aberto</strong>, ...</li><li>Use a função <forte>colar</strong> para continuar.</li></ol>"
+        "steps": "<ol><li><strong>Safari aberto</strong>, ...</li><li>Use a função <strong>colar</strong> para continuar.</li></ol>"
       }
     },
     "multidate": {

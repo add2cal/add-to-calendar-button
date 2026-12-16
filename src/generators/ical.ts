@@ -5,7 +5,7 @@ import { escape_html, secure_url, rewrite_ical_text, format_ical_lines } from '.
 import { save_file, copy_to_clipboard } from '../core/util';
 import { resultChannel } from '../core/globals';
 import { create_modal } from '../ui/generate';
-import { translate_hook } from '../i18n/index';
+import { translate_hook, translate_html, translate_text } from '../i18n/index';
 import type { ATCBConfig } from '../types';
 
 type ATCBIcsAction = {
@@ -331,10 +331,10 @@ function determine_ical_filename(data: ATCBConfig, subEvent: 'all' | number | st
 async function clipboard_note_content(copyValue: string, data: ATCBConfig): Promise<string> {
   try {
     await copy_to_clipboard(copyValue);
-    return translate_hook('modal.clipboard.text', data);
+    return translate_html('modal.clipboard.text', data, true);
   } catch (e) {
     console.warn(e);
-    return translate_hook('modal.clipboard.failed', data) + '<br><input type="text" class="atcb-modal-clipboard-input" readonly value="' + escape_html(copyValue) + '" aria-label="' + escape_html(translate_hook('label.share.copy', data)) + '" />';
+    return translate_html('modal.clipboard.failed', data, true) + '<br><input type="text" class="atcb-modal-clipboard-input" readonly value="' + escape_html(copyValue) + '" aria-label="' + escape_html(translate_text('label.share.copy', data)) + '" />';
   }
 }
 
@@ -358,7 +358,7 @@ async function ical_copy_note(host: ShadowRoot, dataUrl: string, data: ATCBConfi
       data,
       'warning',
       translate_hook('modal.opensafari.ical.h', data),
-      translate_hook('modal.opensafari.ical.text', data) + '<br>' + clipboardNote + '<br>' + translate_hook('modal.opensafari.ical.steps', data),
+      translate_html('modal.opensafari.ical.text', data, true) + '<br>' + clipboardNote + '<br>' + translate_html('modal.opensafari.ical.steps', data, true),
       [] as unknown as never[],
       [] as unknown as never[],
       keyboardTrigger,
@@ -366,7 +366,16 @@ async function ical_copy_note(host: ShadowRoot, dataUrl: string, data: ATCBConfi
     wire_clipboard_input(data);
     return;
   }
-  await create_modal(host, data, 'warning', translate_hook('modal.webview.ical.h', data), translate_hook('modal.webview.ical.text', data) + '<br>' + clipboardNote + '<br>' + translate_hook('modal.webview.ical.steps', data), [] as unknown as never[], [] as unknown as never[], keyboardTrigger);
+  await create_modal(
+    host,
+    data,
+    'warning',
+    translate_hook('modal.webview.ical.h', data),
+    translate_html('modal.webview.ical.text', data, true) + '<br>' + clipboardNote + '<br>' + translate_html('modal.webview.ical.steps', data, true),
+    [] as unknown as never[],
+    [] as unknown as never[],
+    keyboardTrigger,
+  );
   wire_clipboard_input(data);
 }
 

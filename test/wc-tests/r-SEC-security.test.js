@@ -8,7 +8,8 @@
 import { expect, aTimeout } from '@open-wc/testing';
 import { secure_url, rewrite_html_elements, secure_content } from '../../src/core/text.ts';
 import { mountAtcb } from '../helpers/mount.js';
-import { translate_hook } from '../../src/i18n/index.ts';
+import { translate_html } from '../../src/i18n/index.ts';
+import { ingest_config_labels } from '../../src/core/config-labels.ts';
 import { clipboard_note_content } from '../../src/generators/ical.ts';
 import { create_modal } from '../../src/ui/generate.ts';
 import { mockProFetch, proRsvpConfig, PRO_RSVP_KEY, PRO_EVT_KEY } from '../fixtures/pro.js';
@@ -118,12 +119,14 @@ describe('Group SEC - security hardening', () => {
   it('SEC-07: custom modal labels keep safe formatting without raw HTML attributes', () => {
     for (const key of ['label.rsvp.expired', 'label.rsvp.bookedout', 'modal.webview.ical.text', 'modal.webview.ical.steps', 'modal.opensafari.ical.text', 'modal.opensafari.ical.steps', 'modal.clipboard.text', 'modal.clipboard.failed']) {
       const container = document.createElement('div');
-      container.innerHTML = translate_hook(key, { customLabels: { [key]: '<br onclick="evil()">[b]Bold[/b]<br>Tom &amp; Sue [url]https://example.com|Details[/url]' } });
-      expect(container.querySelector('[onclick]')).to.not.exist;
-      expect(container.querySelector('b').textContent).to.equal('Bold');
+      const config = { customLabels: { [key]: '<br class="spacer">[b]Bold[/b]<br>Tom &amp; Sue [url]Details[/url]' } };
+      ingest_config_labels(config);
+      container.innerHTML = translate_html(key, config);
+      expect(container.querySelector('.spacer')).to.not.exist;
+      expect(container.querySelector('strong').textContent).to.equal('Bold');
       expect(container.querySelectorAll('br').length).to.equal(1);
-      expect(container.querySelector('a').href).to.equal('https://example.com/');
-      expect(container.textContent).to.include('Tom & Sue');
+      expect(container.querySelector('a')).to.not.exist;
+      expect(container.textContent).to.include('Tom &amp; Sue [url]Details[/url]');
     }
   });
 
@@ -134,7 +137,9 @@ describe('Group SEC - security hardening', () => {
       const value = 'https://example.com/?x="<>&';
       const label = 'Copy " data-injected="yes';
       const container = document.createElement('div');
-      container.innerHTML = await clipboard_note_content(value, { customLabels: { 'label.share.copy': label } });
+      const config = { customLabels: { 'label.share.copy': label } };
+      ingest_config_labels(config);
+      container.innerHTML = await clipboard_note_content(value, config);
       const input = container.querySelector('input');
       expect(input.value).to.equal(value);
       expect(input.getAttribute('aria-label')).to.equal(label);

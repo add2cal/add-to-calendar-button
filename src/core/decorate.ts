@@ -2,6 +2,7 @@ import { isBrowser, wcBooleanParams } from './globals';
 import { decorate_data_options } from './decorate-options';
 import { decorate_data_dates } from './decorate-dates';
 import { decorate_sizes } from './sizes';
+import { ingest_config_labels } from './config-labels';
 import { availableLanguages, rtlLanguages } from '../i18n/index';
 import { check_bookings } from '../ui/pro';
 import type { ATCBConfig, ATCBInputConfig, ATCBDateEntry } from '../types';
@@ -20,6 +21,7 @@ async function decorate_data(data: ATCBConfig | ATCBInputConfig): Promise<ATCBCo
   cfg = decorate_data_i18n(cfg);
   cfg = decorate_data_dates(cfg);
   cfg = await decorate_data_rsvp(cfg);
+  ingest_config_labels(cfg);
   return cfg;
 }
 

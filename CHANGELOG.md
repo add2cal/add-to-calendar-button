@@ -1,5 +1,9 @@
 # ⚡ Changelog (without patches)
 
+## Unreleased
+
+- Button labels, `customLabels`, locale-pack UI text, and PRO field/action labels use one formatting allowlist in the browser and in SSR. Explicit `label` displays text and line breaks only; use `customLabels` for supported emphasis. See [Label formatting](./README.md#label-formatting). Event descriptions and calendar output are unchanged.
+
 ## Version 3
 
 - v3.7 : Rendered buttons to survive any DOM move
