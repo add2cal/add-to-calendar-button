@@ -171,18 +171,6 @@ A button can be easily created by using the respective custom element.
 You can then configure the button by adding the options as attributes to it.  
 Boolean values (true/false) can be set as `option-name="true"` or simply `option-name`. Not setting it at all would be automatically translate to "false".
 
-### Label formatting
-
-The explicit `label` on a standard or date-style button (including subevents) displays text and line breaks only. Use `label="Save the date[br]Team workshop"`. Supported emphasis and list tokens contribute their text only in this field, not formatting. To format a translated trigger label or a calendar option, use `custom-labels` (`customLabels` in JavaScript) instead.
-
-Button labels, `custom-labels`, locale packs, and PRO UI labels use the same fixed token allowlist:
-
-- `[br]`, `{br}`, or a literal attribute-free `<br>` (including `<br />`) for a line break.
-- `[strong]…[/strong]` and `[em]…[/em]` for emphasis. The existing `[b]` and `[i]` pairs and the equivalent brace syntax are supported and render as `<strong>` and `<em>`.
-- `[ol]`, `[ul]`, and `[li]` pairs (or their brace equivalents) for lists. Use matching opening and closing tokens and put list items directly inside a list. Lists render as lists in flow content. In controls and other inline text, list items are separated by spaces; only explicit break tokens create line breaks.
-
-Attribute-free `<ol>`, `<li>`, `<strong>`, `<b>`, and `<i>` pairs are also recognized. No other raw HTML is interpreted, and formatting never takes attributes. Unsupported markup, links, images, style, and escaped entities remain literal text. Older labels that used description-only formatting such as `[url]`, `[p]`, or `[u]` should be rewritten as plain text or with the tokens above. Use `atcb_register_locale` to add or replace a locale pack. Accessible names contain plain text, with breaks and list boundaries read as spaces. Event names, descriptions, and generated calendar data are not changed by this label policy.
-
 <br />
 
 ### Structure (PRO)
