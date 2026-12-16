@@ -206,6 +206,15 @@ test('S-09: attribute values and label text are escaped', () => {
     const literal = atcb_generate_ssr_html({ buttonStyle, buttonsList, options: ['google'], label: 'Save [Team<br>Workshop] [<br class="wide] <br>">] [b]Room<BR />Two' });
     assert.ok(literal.includes(`>Save [Team<br>Workshop] [&lt;br class="wide] &lt;br&gt;"&gt;] [b]Room<br>Two</${endTag}>`), `${buttonStyle} preserves standalone breaks in literal text only`);
     assert.ok(literal.includes('aria-label="Save [Team Workshop] [&lt;br class=&quot;wide] &lt;br&gt;&quot;&gt;] [b]Room Two"'));
+    for (const [open, close] of [
+      ['[li]', '[/li]'],
+      ['[ol]', '[/ol]'],
+      ['[b]'.repeat(33), '[/b]'.repeat(33)],
+    ]) {
+      const rejected = atcb_generate_ssr_html({ buttonStyle, buttonsList, options: ['google'], label: `Save ${open}Room<br>Two${close}` });
+      assert.ok(rejected.includes(`>Save ${open}Room<br>Two${close}</${endTag}>`), `${buttonStyle} preserves a break in rejected formatting: ${open}`);
+      assert.ok(rejected.includes(`aria-label="Save ${open}Room Two${close}"`));
+    }
   }
 });
 

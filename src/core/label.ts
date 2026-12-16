@@ -105,19 +105,23 @@ function parse_label(value: string): LabelPart[] {
       }
     } else if (!pair![1]) {
       // Bound the depth of subsequent tree walks; extreme nesting stays text.
-      if (stack.length === 32) return [value];
+      if (stack.length === 32) {
+        root.length = 0;
+        append_literal(root, value, 0, value.length);
+        return root;
+      }
       stack.push({ tag, start: match.index, children: [], marker });
     } else {
       const closed = stack.pop()!;
       if (isList(tag)) {
         const items = closed.children.filter((part) => typeof part !== 'string' || part.trim() !== '');
         if ((stack.length && top()?.tag !== 'li') || !items.every((item): item is ElementPart => typeof item !== 'string' && item.tag === 'li')) {
-          children().push(value.slice(closed.start, end));
+          append_literal(children(), value, closed.start, end);
         } else {
           children().push({ tag, children: items });
         }
       } else if (tag === 'li' && !isList(top()?.tag)) {
-        children().push(value.slice(closed.start, end));
+        append_literal(children(), value, closed.start, end);
       } else {
         children().push({ tag, children: closed.children });
       }
