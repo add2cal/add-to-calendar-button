@@ -107,6 +107,11 @@ function strip_unsafe_keys(node: unknown): unknown {
   return node;
 }
 
+function parse_object_attribute(value: string): unknown {
+  const json = value.trim();
+  return strip_unsafe_keys(JSON.parse(json.startsWith('{') ? json : `{${json}}`));
+}
+
 // SHARED FUNCTION TO SECURE URLS
 function secure_url(url: string, throwError = true): boolean {
   if (/[\r\n]/.test(url)) {
@@ -280,4 +285,4 @@ function format_ical_lines(content: string): string {
   return result.join('\r\n');
 }
 
-export { escape_html, escape_html_text, htmlBreak, strip_tags_except_breaks, safe_html, description_html, assert_no_script, secure_content, secure_url, strip_unsafe_keys, rewrite_html_elements, rewrite_ical_text, format_ical_lines };
+export { escape_html, escape_html_text, htmlBreak, strip_tags_except_breaks, safe_html, description_html, assert_no_script, secure_content, secure_url, strip_unsafe_keys, parse_object_attribute, rewrite_html_elements, rewrite_ical_text, format_ical_lines };

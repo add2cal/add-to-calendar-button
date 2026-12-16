@@ -179,9 +179,9 @@ Button labels, `custom-labels`, locale packs, and PRO UI labels use the same fix
 
 - `[br]`, `{br}`, or a literal attribute-free `<br>` (including `<br />`) for a line break.
 - `[strong]…[/strong]` and `[em]…[/em]` for emphasis. The existing `[b]` and `[i]` pairs and the equivalent brace syntax are supported and render as `<strong>` and `<em>`.
-- `[ol]`, `[ul]`, and `[li]` pairs (or their brace equivalents) for lists. Use matching opening and closing tokens and put list items directly inside a list. Lists render as lists in flow content; buttons, field labels, and other inline text render their items on separate lines instead.
+- `[ol]`, `[ul]`, and `[li]` pairs (or their brace equivalents) for lists. Use matching opening and closing tokens and put list items directly inside a list. Lists render as lists in flow content. In controls and other inline text, list items are separated by spaces; only explicit break tokens create line breaks.
 
-The shipped attribute-free `<ol>`, `<li>`, and `<strong>` pairs are still recognized. No other raw HTML is interpreted, and formatting never takes attributes. Unsupported markup, links, images, style, and escaped entities remain literal text. Older labels that used description-only formatting such as `[url]`, `[p]`, or `[u]` should be rewritten as plain text or with the tokens above. Accessible names contain plain text, with breaks and list boundaries read as spaces. Event names, descriptions, and generated calendar data are not changed by this label policy.
+Attribute-free `<ol>`, `<li>`, `<strong>`, `<b>`, and `<i>` pairs are also recognized. No other raw HTML is interpreted, and formatting never takes attributes. Unsupported markup, links, images, style, and escaped entities remain literal text. Older labels that used description-only formatting such as `[url]`, `[p]`, or `[u]` should be rewritten as plain text or with the tokens above. Use `atcb_register_locale` to add or replace a locale pack. Accessible names contain plain text, with breaks and list boundaries read as spaces. Event names, descriptions, and generated calendar data are not changed by this label policy.
 
 <br />
 

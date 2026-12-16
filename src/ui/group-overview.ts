@@ -2,7 +2,8 @@ import { rewrite_html_elements, secure_content, strip_unsafe_keys } from '../cor
 import { icons } from '../core/globals';
 import { getOccurrencesInRange, getOccurrencesInRangeAsync } from '../core/dates';
 import { ensure_locale, translate_hook } from '../i18n';
-import { ingest_config_labels, label_text } from '../core/label';
+import { label_text } from '../core/label';
+import { ingest_config_labels } from '../core/config-labels';
 import type { Label } from '../core/label';
 import { label_node } from './label';
 import { ensure_style } from '../styles/css-template';

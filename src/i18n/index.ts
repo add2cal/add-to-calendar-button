@@ -1,5 +1,6 @@
-import { ingest_label_fields, label_field, label_html, label_text } from '../core/label';
-import type { Label } from '../core/label';
+import { compile_label_pack, label_html, label_text } from '../core/label';
+import { config_labels } from '../core/config-labels';
+import type { Label, LabelPack } from '../core/label';
 import { resolve_script_base } from '../core/script-base';
 import { resolve_style_source } from '../core/style-source';
 import { atcbVersion } from '../core/globals';
@@ -80,6 +81,18 @@ const calendarNames: { [key: string]: string } = {
  */
 const atcbLocaleRegistryKey = Symbol.for('add-to-calendar-button.locale-registry');
 const atcbLocaleRegistryHost = globalThis as typeof globalThis & { [key: symbol]: unknown };
+const localeLabels = new WeakMap<I18nStrings[string], LabelPack>();
+
+function locale_labels(pack: I18nStrings[string]): LabelPack {
+  let labels = localeLabels.get(pack);
+  if (!labels) {
+    // A second bundle can register a pack in the shared public registry.
+    labels = compile_label_pack(pack);
+    localeLabels.set(pack, labels);
+  }
+  return labels;
+}
+
 const i18nStrings: I18nStrings = (() => {
   const registry: I18nStrings = {
     en: { ...calendarNames, ...flatten_translations(enStrings as NestedTranslations) },
@@ -89,7 +102,7 @@ const i18nStrings: I18nStrings = (() => {
   if (registeredLocaleRegistry && typeof registeredLocaleRegistry === 'object') {
     Object.assign(registry, registeredLocaleRegistry);
   }
-  for (const pack of Object.values(registry)) ingest_label_fields(pack);
+  for (const pack of Object.values(registry)) locale_labels(pack);
   // eslint-disable-next-line security/detect-object-injection -- Symbol key is package-owned and constant
   atcbLocaleRegistryHost[atcbLocaleRegistryKey] = registry;
   return registry;
@@ -153,7 +166,7 @@ function flatten_translations(strings: NestedTranslations, prefix: string = ''):
  */
 function register_locale(language: string, strings: NestedTranslations | { [key: string]: string }): void {
   const pack = { ...calendarNames, ...flatten_translations(strings as NestedTranslations) };
-  ingest_label_fields(pack);
+  locale_labels(pack);
   i18nStrings[`${language}`] = pack;
 }
 
@@ -230,7 +243,8 @@ function translate(identifier: string, language?: string): string {
 
 // hook, which can be used to override all potential "hard" strings by setting the key as option key and the intended string as value
 function translate_hook(identifier: string, data: ATCBConfig, suffix = ''): Label {
-  const parts = label_field(data.customLabels, identifier) ?? label_field(translation_pack(identifier, data.translationLocale || data.language), identifier) ?? [identifier];
+  const pack = translation_pack(identifier, data.translationLocale || data.language);
+  const parts = config_labels(data)?.custom[`${identifier}`] ?? (pack && locale_labels(pack)[`${identifier}`]) ?? [identifier];
   return suffix ? [...parts, suffix] : parts;
 }
 

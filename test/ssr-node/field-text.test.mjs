@@ -4,13 +4,13 @@ import { build } from 'esbuild';
 
 // Exercise the internal serializer without a browser or a new public API.
 const bundled = await build({
-  stdin: { contents: "export * from './src/core/text.ts'; export * from './src/core/label.ts'; export * from './src/i18n/index.ts';", resolveDir: process.cwd() },
+  stdin: { contents: "export * from './src/core/text.ts'; export * from './src/core/label.ts'; export * from './src/core/config-labels.ts'; export * from './src/i18n/index.ts';", resolveDir: process.cwd() },
   bundle: true,
   platform: 'node',
   format: 'esm',
   write: false,
 });
-const { rewrite_ical_text, secure_content, secure_url, ingest_config_labels, label_field, label_html, label_text, register_locale, ensure_locale, translate_hook } = await import('data:text/javascript,' + encodeURIComponent(bundled.outputFiles[0].text));
+const { rewrite_ical_text, secure_content, secure_url, ingest_config_labels, label_html, label_text, register_locale, ensure_locale, translate_hook } = await import('data:text/javascript,' + encodeURIComponent(bundled.outputFiles[0].text));
 
 test('FIELD-01: iCalendar TEXT escapes every real newline', () => {
   for (const newline of ['\r\n', '\r', '\n']) {
@@ -50,29 +50,25 @@ test('FIELD-05: cleanup preserves literal descriptions and variables without cha
 
 test('FIELD-06: config labels compile to text and tokens before host projection', () => {
   const label = '[b]Save[/b]<BR />Today<br class="spacer">';
-  const data = secure_content({ label, customLabels: JSON.stringify({ google: label }), rsvp: { fields: [{ label }] }, name: 'A<BR />B<break>C' });
-  ingest_config_labels(data);
-  const expected = [{ tag: 'strong', children: ['Save'] }, { tag: 'br' }, 'Today', '<br class="spacer">'];
-  assert.deepEqual(label_field(data, 'label'), expected);
-  assert.deepEqual(label_field(data.rsvp.fields[0], 'label'), expected);
-  assert.deepEqual(translate_hook('google', data), expected);
-  assert.equal(label_html(label_field(data, 'label'), 'breaks'), 'Save<br>Today&lt;br class="spacer"&gt;');
+  const data = secure_content({ label, customLabels: { google: label }, name: 'A<BR />B<break>C' });
+  const { explicit } = ingest_config_labels(data);
+  assert.equal(label_html(explicit, 'breaks'), 'Save<br>Today&lt;br class="spacer"&gt;');
   assert.equal(label_html(translate_hook('google', data)), '<strong>Save</strong><br>Today&lt;br class="spacer"&gt;');
   assert.equal(label_text(translate_hook('google', data)), 'Save Today<br class="spacer">');
   assert.equal(data.name, 'A<BR />BC');
 });
 
 test('FIELD-08: shipped, registered and fetched locale packs share the token policy', async (t) => {
-  const steps = '[ol][li][i]First[/i][/li][li]Second<br class="spacer">[/li][/ol]';
+  const steps = '[ol][li]<i>First</i> [i]step[/i][/li][li]<b>Second</b> [b]step[/b]{br}Later<br class="spacer">[/li][/ol]';
   register_locale('en_GB', { modal: { steps } });
   t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ modal: { steps } }) }));
   await ensure_locale({ language: 'sv', styleSource: 'https://example.test/assets/' });
   for (const language of ['en_GB', 'sv']) {
     const label = translate_hook('modal.steps', { language });
     assert.equal(typeof label, 'object', `${language} resolves to compiled tokens`);
-    assert.equal(label_html(label, 'flow'), '<ol><li><em>First</em></li><li>Second&lt;br class="spacer"&gt;</li></ol>');
-    assert.equal(label_html(label), '<em>First</em><br>Second&lt;br class="spacer"&gt;');
-    assert.equal(label_text(label), 'First Second<br class="spacer">');
+    assert.equal(label_html(label, 'flow'), '<ol><li><em>First</em> <em>step</em></li><li><strong>Second</strong> <strong>step</strong><br>Later&lt;br class="spacer"&gt;</li></ol>');
+    assert.equal(label_html(label).trim(), '<em>First</em> <em>step</em> <strong>Second</strong> <strong>step</strong><br>Later&lt;br class="spacer"&gt;');
+    assert.equal(label_text(label), 'First step Second step Later<br class="spacer">');
   }
   assert.match(label_html(translate_hook('modal.opensafari.ical.steps', { language: 'en' }), 'flow'), /^<ol><li><strong>/);
 });

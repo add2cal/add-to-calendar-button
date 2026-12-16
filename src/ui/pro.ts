@@ -1,5 +1,6 @@
 import { escape_html, safe_html, secure_content, secure_url } from '../core/text';
-import { ingest_config_labels, label_field, label_html, label_text } from '../core/label';
+import { compile_label, label_html, label_text } from '../core/label';
+import { ingest_config_labels } from '../core/config-labels';
 import type { Label } from '../core/label';
 import { label_node } from './label';
 import { set_sizes } from './positioning';
@@ -121,7 +122,8 @@ async function generate_ty(hostEl: ShadowRoot | HTMLElement, dataObj: ATCBConfig
   if ((tyData.type === 'link' || tyData.type === 'form') && (!tyData.url || tyData.url === '' || !/^https?:\/\//i.test(tyData.url) || !secure_url(tyData.url, false))) {
     tyData.type = 'text';
   }
-  const headline = label_field(tyData, 'headline') ?? translate_hook('thankyou', data, '!');
+  const headline = compile_label(tyData.headline) ?? translate_hook('thankyou', data, '!');
+  const actionLabel = compile_label(tyData.button_label);
   // prepare content with...
   let tyContent = '<div class="pro"><p id="ty-success-msg">' + translate_html('form.success.title', data) + '</p><div id="ty-content">';
   // intro text
@@ -142,12 +144,7 @@ async function generate_ty(hostEl: ShadowRoot | HTMLElement, dataObj: ATCBConfig
   let header: { [key: string]: unknown } = {};
   if (tyData.type === 'form') {
     const noIntro = !tyData.text || tyData.text === '' || tyData.text === undefined;
-    const label = (function () {
-      if (tyData.button_label && tyData.button_label !== '') {
-        return label_html(label_field(tyData, 'button_label') ?? '');
-      }
-      return translate_html('submit', data);
-    })();
+    const label = actionLabel ? label_html(actionLabel) : translate_html('submit', data);
     tyContent += '<form id="' + escape_html(data.identifier!) + '-ty-form" class="pro-form' + (noIntro ? ' no-intro' : '') + '">';
     if (tyData.fields && tyData.fields.length > 0) {
       // if there is a field with name "header" of type "hidden" and a value with a valid JSON string, we set the header
@@ -180,12 +177,7 @@ async function generate_ty(hostEl: ShadowRoot | HTMLElement, dataObj: ATCBConfig
   }
   // button with url param, if provided and type = link
   if (tyData.type === 'link') {
-    const label = (function () {
-      if (tyData.button_label && tyData.button_label !== '') {
-        return label_html(label_field(tyData, 'button_label') ?? '');
-      }
-      return translate_html('continue', data);
-    })();
+    const label = actionLabel ? label_html(actionLabel) : translate_html('continue', data);
     tyContent += '<p class="pro-pt"><a href="' + escape_html(tyData.url!) + '" target="_blank" rel="noopener" class="atcb-modal-btn atcb-modal-btn-primary atcb-modal-btn-border">' + label + '</a></p>';
   }
   tyContent += '</div></div>';
@@ -288,7 +280,7 @@ async function generate_rsvp_form(host: ShadowRoot, data: ATCBConfig, hostEl: HT
   // prepare the form
   const rsvpData = data.rsvp as ATCBRsvpData;
   const noIntro = !rsvpData.text || rsvpData.text === '' || rsvpData.text === undefined;
-  const headline = label_field(rsvpData, 'headline');
+  const headline = compile_label(rsvpData.headline);
   const noHeadline = !headline;
   // prepare content with...
   let hiddenContent = '';
@@ -717,7 +709,7 @@ function build_form(fields: ATCBProFormField[], identifier: string = '', disable
     }
     fields[i - 1]!.fieldId = identifier + '-' + i;
     const fieldValue = field.type === 'radio' ? field.placeholder || '' : field.default || '';
-    const fieldLabel = label_field(field, 'label') ?? '';
+    const fieldLabel = compile_label(field.label) ?? '';
     const fieldPlaceholder = field.type === 'radio' ? '' : field.placeholder || '';
     let fieldHtml = '';
     if (prevType !== 'hidden' && i === n && i !== 1) {

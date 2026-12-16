@@ -1,10 +1,11 @@
-import { escape_html_text, strip_unsafe_keys } from './text';
+import { escape_html_text } from './text';
 
 type Container = 'strong' | 'em' | 'ol' | 'ul' | 'li';
 type ElementPart = { tag: Container; children: LabelPart[] };
 type LabelPart = string | { tag: 'br' } | ElementPart;
-type Frame = ElementPart & { start: number; delimiter: string };
+type Frame = ElementPart & { start: number; marker: string };
 type Label = string | LabelPart[];
+type LabelPack = Record<string, LabelPart[] | undefined>;
 type LabelMode = 'phrasing' | 'flow' | 'breaks';
 
 // Read complete candidates, including unsupported ones, without interpreting HTML
@@ -12,7 +13,7 @@ type LabelMode = 'phrasing' | 'flow' | 'breaks';
 const candidates = /<\/?[a-z]|\[[^\][\r\n]*\]|\{[^{}\r\n]*\}/gi;
 const literalBreak = /^<br\s*\/?>$/i;
 const pseudoBreak = /^(?:\[br\s?\/?\]|\{br\s?\/?\})$/i;
-const rawPair = /^<(\/?)(strong|ol|li)>$/i;
+const rawPair = /^<(\/?)(b|i|strong|ol|li)>$/i;
 const pseudoPair = /^(?:\[|\{)(\/?)(b|i|strong|em|ol|ul|li)(?:\]|\})$/i;
 
 function container(name: string): Container | undefined {
@@ -71,14 +72,16 @@ function parse_label(value: string): LabelPart[] {
     }
     const delimiter = token[0]!;
     const pair = delimiter === '<' ? rawPair.exec(token) : token.endsWith(delimiter === '[' ? ']' : '}') ? pseudoPair.exec(token) : null;
-    const tag = pair ? container(pair[2]!.toLowerCase()) : undefined;
+    const name = pair?.[2]?.toLowerCase() ?? '';
+    const tag = container(name);
+    const marker = delimiter + name;
     const frame = top();
-    if (!tag || (pair![1] && (tag !== frame?.tag || delimiter !== frame.delimiter))) {
+    if (!tag || (pair![1] && marker !== frame?.marker)) {
       children().push(token);
     } else if (!pair![1]) {
       // Bound the depth of subsequent tree walks; extreme nesting stays text.
       if (stack.length === 32) return [value];
-      stack.push({ tag, start: match.index, children: [], delimiter });
+      stack.push({ tag, start: match.index, children: [], marker });
     } else {
       const closed = stack.pop()!;
       if (isList(tag)) {
@@ -102,84 +105,37 @@ function parse_label(value: string): LabelPart[] {
   return root;
 }
 
-// Keep normalized labels alongside their source objects without changing the
-// public registry, serialized config, or calendar fields. A changed value is
-// parsed anew; no user-supplied object is ever accepted as a token tree.
-const labelFields = new WeakMap<object, Map<string, { source: string; parts: LabelPart[] }>>();
-
-function label_field(owner: unknown, key: string): LabelPart[] | undefined {
-  if (!owner || typeof owner !== 'object' || Array.isArray(owner) || !Object.prototype.hasOwnProperty.call(owner, key)) return undefined;
-  const source = (owner as Record<string, unknown>)[`${key}`];
-  if (typeof source !== 'string' || source === '') return undefined;
-  let fields = labelFields.get(owner);
-  const cached = fields?.get(key);
-  if (cached?.source === source) return cached.parts;
-  if (!fields) labelFields.set(owner, (fields = new Map()));
-  const parts = parse_label(source);
-  fields.set(key, { source, parts });
-  return parts;
+function compile_label(value: unknown): LabelPart[] | undefined {
+  return typeof value === 'string' && value !== '' ? parse_label(value) : undefined;
 }
 
-function ingest_label_fields(owner: unknown): void {
-  if (!owner || typeof owner !== 'object' || Array.isArray(owner)) return;
-  for (const key of Object.keys(owner)) label_field(owner, key);
-}
-
-function ingest_config_labels(config: { label?: unknown; customLabels?: unknown; ty?: unknown; rsvp?: unknown }): void {
-  label_field(config, 'label');
-  if (typeof config.customLabels === 'string') {
-    const source = config.customLabels.trim();
-    try {
-      config.customLabels = strip_unsafe_keys(JSON.parse(source.startsWith('{') ? source : `{${source}}`));
-    } catch {
-      config.customLabels = undefined;
-    }
+function compile_label_pack(values: unknown): LabelPack {
+  const pack: LabelPack = Object.create(null) as LabelPack;
+  if (values && typeof values === 'object' && !Array.isArray(values)) {
+    for (const [key, value] of Object.entries(values)) pack[`${key}`] = compile_label(value);
   }
-  ingest_label_fields(config.customLabels);
-  for (const form of [config.ty, config.rsvp]) {
-    if (!form || typeof form !== 'object') continue;
-    label_field(form, 'headline');
-    label_field(form, 'button_label');
-    const { fields } = form as { fields?: unknown };
-    if (Array.isArray(fields)) for (const field of fields) label_field(field, 'label');
-  }
+  return pack;
 }
 
 function label_parts(value: Label, mode: LabelMode = 'phrasing'): LabelPart[] {
-  const parts = typeof value === 'string' ? parse_label(value) : value;
+  const parts = typeof value === 'string' ? [value] : value;
   if (mode === 'flow') return parts;
-  const project = (part: LabelPart, output: LabelPart[], nested = false): void => {
-    if (typeof part === 'string' || part.tag === 'br') {
-      output.push(part);
-    } else if (part.tag === 'ol' || part.tag === 'ul') {
-      if (mode === 'breaks' && output.length && part.children.length) output.push(' ');
-      part.children.forEach((item, index) => {
-        if (typeof item === 'string' || item.tag !== 'li') return;
-        if (index || (mode === 'phrasing' && nested && output.length)) output.push(mode === 'breaks' ? ' ' : { tag: 'br' });
-        for (const child of item.children) project(child, output, true);
-      });
-      if (mode === 'breaks' && part.children.length) output.push(' ');
-    } else if (mode === 'breaks') {
-      for (const child of part.children) project(child, output, nested);
-    } else {
-      const children: LabelPart[] = [];
-      for (const child of part.children) project(child, children, true);
-      output.push({ tag: part.tag, children });
-    }
+  const project = (part: LabelPart): LabelPart[] => {
+    if (typeof part === 'string' || part.tag === 'br') return [part];
+    const children = part.children.flatMap(project);
+    if (isList(part.tag)) return children.length ? [' ', ...children] : [];
+    if (part.tag === 'li') return [...children, ' '];
+    return mode === 'breaks' ? children : [{ tag: part.tag, children }];
   };
-  const output: LabelPart[] = [];
-  for (const part of parts) project(part, output);
-  return output;
+  return parts.flatMap(project);
 }
 
 function label_text(value: Label): string {
-  const text = (part: LabelPart): string => {
-    if (typeof part === 'string') return part;
-    if (part.tag === 'br') return ' ';
-    const content = part.children.map(text).join('');
-    return part.tag === 'li' || isList(part.tag) ? ` ${content} ` : content;
-  };
-  return label_parts(value, 'flow').map(text).join('').replace(/\s+/g, ' ').trim();
+  return label_parts(value, 'breaks')
+    .map((part) => (typeof part === 'string' ? part : ' '))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 // String hosts (SSR and existing PRO templates) emit only fixed tags and escaped text.
@@ -204,5 +160,5 @@ function label_html(value: Label, mode: LabelMode = 'phrasing'): string {
   return label_parts(value, mode).map(render).join('');
 }
 
-export { ingest_config_labels, ingest_label_fields, label_field, label_html, label_parts, label_text };
-export type { Label, LabelMode };
+export { compile_label, compile_label_pack, label_html, label_parts, label_text };
+export type { Label, LabelMode, LabelPack };

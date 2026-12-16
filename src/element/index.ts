@@ -9,7 +9,7 @@ import { buttonTemplate, renderButton } from '../ui/templates';
 import { generate_rich_data } from '../generators/rich-data';
 import { ensure_locale } from '../i18n/index';
 import { close, toggle } from '../ui/control';
-import { assert_no_script, secure_content, secure_url, strip_unsafe_keys } from '../core/text';
+import { assert_no_script, parse_object_attribute, secure_content, secure_url, strip_unsafe_keys } from '../core/text';
 import { manage_body_scroll, set_sizes } from '../ui/positioning';
 import { log_event } from '../core/events';
 import { generate_rsvp_form, generate_rsvp_button } from '../ui/pro';
@@ -662,16 +662,7 @@ function read_attributes(el: ATCBHostElement, params: (keyof ATCBInputConfig)[] 
         // if a boolean param has no value, it is handled as prop and set true
         val = !inputVal || inputVal === '' || inputVal.toLowerCase() === 'true' ? true : false;
       } else if ((wcObjectParams as (keyof ATCBInputConfig)[]).includes(attr)) {
-        const cleanedInput = (function () {
-          if (!inputVal || inputVal === '') {
-            return '{}';
-          }
-          if (inputVal.substring(0, 1) != '{') {
-            return '{' + inputVal + '}';
-          }
-          return inputVal;
-        })();
-        val = strip_unsafe_keys(JSON.parse(cleanedInput));
+        val = parse_object_attribute(inputVal);
       } else if ((wcObjectArrayParams as (keyof ATCBInputConfig)[]).includes(attr)) {
         const cleanedInput = (function () {
           if (!inputVal || inputVal === '') {

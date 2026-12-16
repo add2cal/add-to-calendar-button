@@ -24,7 +24,9 @@ import { rtlLanguages } from '../i18n/index';
 import { decorate_sizes } from '../core/sizes';
 import { officialAttributeName, legacyAttributeName, wcHostControlParams } from '../compat/attributes';
 import { assert_no_script, escape_html, escape_html_text, secure_url, strip_tags_except_breaks, strip_unsafe_keys } from '../core/text';
-import { ingest_config_labels, ingest_label_fields, label_field, label_html, label_text } from '../core/label';
+import { compile_label, compile_label_pack, label_html, label_text } from '../core/label';
+import { ingest_config_labels } from '../core/config-labels';
+import type { Label, LabelPack } from '../core/label';
 import { fetch_with_context } from '../core/fetch';
 import { groupOverviewSkeletonCss } from '../core/group-overview-skeleton';
 import { tzlib_get_offset } from 'timezones-ical-library';
@@ -40,8 +42,9 @@ const atcbSsrLabels: { [key: string]: string } = {};
 // the RSVP button labels per language, injected alongside the default labels
 const atcbSsrRsvpLabels: { [key: string]: { title: string; expired: string; bookedout: string } } = {};
 
-ingest_label_fields(atcbSsrLabels);
-for (const pack of Object.values(atcbSsrRsvpLabels)) ingest_label_fields(pack);
+const ssrLabels = compile_label_pack(atcbSsrLabels);
+const ssrRsvpLabels = new Map<string, LabelPack>(Object.entries(atcbSsrRsvpLabels).map(([locale, pack]) => [locale, compile_label_pack(pack)]));
+const fallbackRsvpLabels = compile_label_pack({ title: 'RSVP', expired: 'Expired', bookedout: 'Booked out' });
 
 const KNOWN_STYLES = ['default', 'simple', '3d', 'flat', 'round', 'neumorphism', 'text', 'date'];
 const hostAttributeNames = new Map<string, string>([...wcParams, ...wcHostControlParams].map((param) => [param, officialAttributeName(param)]));
@@ -213,7 +216,7 @@ function hidesPastEvent(config: AddToCalendarButtonType & { [key: string]: unkno
  * overrides (the 'Option|Label' syntax). Mirrors the client-side normalization
  * (lowercase, 'microsoft' -> 'ms', dots stripped); unknown/empty entries drop out.
  */
-function parseOptions(value: unknown): { key: string; labelOverride: string }[] {
+function parseOptions(value: unknown): { key: string; labelOverride?: Label }[] {
   let entries: unknown[];
   if (Array.isArray(value)) {
     entries = value;
@@ -231,13 +234,13 @@ function parseOptions(value: unknown): { key: string; labelOverride: string }[] 
   } else {
     return [];
   }
-  const options: { key: string; labelOverride: string }[] = [];
+  const options: { key: string; labelOverride?: Label }[] = [];
   for (const entry of entries) {
     if (typeof entry !== 'string') continue;
     const [rawName, ...labelParts] = entry.split('|');
     const key = (rawName || '').toLowerCase().replace(/\s+/g, '').replace('microsoft', 'ms').replace(/\./, '');
     if (key === '' || !icons[`${key}`]) continue;
-    options.push({ key, labelOverride: labelParts.join('|').trim() });
+    options.push({ key, labelOverride: compile_label(labelParts.join('|').trim()) });
   }
   return options;
 }
@@ -255,8 +258,7 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
   assert_no_script(rawConfig);
   // accept camelCase, kebab-case, and legacy spellings alike (the tag does, too)
   const config = normalizeConfig(rawConfig);
-  const rawCustomLabels = config.customLabels;
-  ingest_config_labels(config);
+  const { explicit: explicitLabel, custom: customLabels } = ingest_config_labels(config);
   // --- the few config bits the shell honors ---
   const buttonStyle = typeof config.buttonStyle === 'string' && KNOWN_STYLES.includes(config.buttonStyle) ? config.buttonStyle : 'default';
   const language = typeof config.language === 'string' && config.language ? config.language : 'en';
@@ -265,11 +267,10 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
   const rtl = rtlLanguages.includes(baseLanguage);
   const sizes = decorate_sizes(typeof config.size === 'string' || typeof config.size === 'number' ? String(config.size) : undefined);
   const lightMode = config.lightMode === 'dark' ? 'dark' : config.lightMode === 'bodyScheme' ? 'bodyScheme' : 'light';
-  const explicitLabel = label_field(config, 'label');
-  const label = explicitLabel ?? label_field(config.customLabels, 'label.addtocalendar') ?? label_field(atcbSsrLabels, localeKey ?? baseLanguage) ?? label_field(atcbSsrLabels, baseLanguage) ?? label_field(atcbSsrLabels, 'en') ?? 'Add to Calendar';
+  const label = explicitLabel ?? customLabels['label.addtocalendar'] ?? ssrLabels[`${localeKey ?? baseLanguage}`] ?? ssrLabels[`${baseLanguage}`] ?? ssrLabels.en ?? 'Add to Calendar';
   const labelHtml = label_html(label, explicitLabel ? 'breaks' : 'phrasing');
   const labelAria = label_text(label);
-  const rsvpLabels = (localeKey ? atcbSsrRsvpLabels[`${localeKey}`] : undefined) || atcbSsrRsvpLabels[`${baseLanguage}`] || atcbSsrRsvpLabels['en'] || { title: 'RSVP', expired: 'Expired', bookedout: 'Booked out' };
+  const rsvpLabels = ssrRsvpLabels.get(localeKey ?? baseLanguage) ?? ssrRsvpLabels.get(baseLanguage) ?? ssrRsvpLabels.get('en') ?? fallbackRsvpLabels;
   const inline = truthyFlag(config.inline);
   const hasRsvp = Boolean(config.rsvp) && typeof config.rsvp === 'object';
   const inlineRsvp = hasRsvp && truthyFlag(config.inlineRsvp);
@@ -307,7 +308,7 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
   for (const [key, value] of Object.entries(config)) {
     const name = hostAttributeNames.get(key);
     if (name === undefined) continue;
-    const serialized = serializeAttributeValue(key === 'customLabels' ? rawCustomLabels : value);
+    const serialized = serializeAttributeValue(value);
     if (serialized === null) continue;
     attributes.push(`${name}="${escape_html(serialized)}"`);
   }
@@ -338,22 +339,21 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
     if (hasRsvp) {
       const rsvp = config.rsvp as { expired?: unknown; bookedOut?: unknown };
       const state = truthyFlag(rsvp.expired) ? 'expired' : truthyFlag(rsvp.bookedOut) ? 'bookedout' : 'title';
-      const rsvpLabel = label_field(config.customLabels, `label.rsvp.${state}`) ?? label_field(rsvpLabels, state) ?? '';
+      const rsvpLabel = customLabels[`label.rsvp.${state}`] ?? rsvpLabels[`${state}`] ?? '';
       const icon = hideIconButton ? '' : `<div class="atcb-icon atcb-icon-rsvp" part="atcb-list-icon">${icons['rsvp']}</div>`;
       const text = hideTextLabelButton ? '' : `<span class="atcb-text" part="atcb-list-text">${label_html(rsvpLabel)}</span>`;
       const ariaAttributes = blockInteraction ? '' : ` aria-expanded="false" aria-label="${escape_html(label_text(rsvpLabel))}"`;
       return `<div class="atcb-button-wrapper${rtl ? ' atcb-rtl' : ''}" part="atcb-button-wrapper" style="${sizeStyle}"><button type="button" class="atcb-button atcb-click atcb-single${hideTextLabelButton ? ' atcb-no-text' : ''}" part="atcb-button"${buttonId}${blockedButtonAttributes}${ariaAttributes}>${icon}${text}</button></div>`;
     }
-    // buttonsList: one singleton button per option. Labels render as skeletons
-    // (their text depends on decoration - translations, customLabels) - only an
-    // explicit 'Option|Label' override paints real text
+    // buttonsList: only explicit option overrides paint real text in the shell.
     if (listOptions.length > 0) {
       return listOptions
         .map((option) => {
           const singletonId = identifier !== '' ? ` id="atcb-btn-${escape_html(identifier)}-${escape_html(option.key)}"` : '';
           const icon = hideIconList ? '' : `<div class="atcb-icon atcb-icon-${escape_html(option.key)}" part="atcb-button-icon">${icons[`${option.key}`]}</div>`;
-          const optionLabel = label_field(config.customLabels, option.key) ?? option.labelOverride;
-          const text = hideTextLabelButton ? '' : `<span class="atcb-text" part="atcb-list-text">${optionLabel ? label_html(optionLabel) : skeletonSpan('8ch')}</span>`;
+          const explicit = oneOption ? explicitLabel : undefined;
+          const optionLabel = explicit ?? customLabels[`${option.key}`] ?? option.labelOverride;
+          const text = hideTextLabelButton ? '' : `<span class="atcb-text" part="atcb-list-text">${optionLabel ? label_html(optionLabel, explicit ? 'breaks' : 'phrasing') : skeletonSpan('8ch')}</span>`;
           const ariaAttributes = blockInteraction ? '' : ` aria-expanded="false" aria-label="${escape_html(label_text(optionLabel || option.key))}"`;
           return `<div class="atcb-button-wrapper${rtl ? ' atcb-rtl' : ''}" part="atcb-button-wrapper" style="${sizeStyle}"><button type="button" class="atcb-button atcb-single${hideTextLabelButton ? ' atcb-no-text' : ''}" part="atcb-button"${singletonId}${blockedButtonAttributes}${ariaAttributes}>${icon}${text}</button></div>`;
         })

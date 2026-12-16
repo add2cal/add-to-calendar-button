@@ -95,15 +95,11 @@ while preserving text entities.
 It wraps `rewrite_html_elements`, which is a format converter rather than a sanitizer;
 its clear modes produce plain text or ICS text without HTML encoding.
 
-`secure_content` removes unsafe object keys and retains legacy tag stripping outside
-descriptions, variables, and label fields. The DOM-free `core/label.ts` policy
-converts labels to text and fixed tokens when effective config and locale packs are
-ingested. Compiled labels are stored privately alongside their source objects so
-public locale strings and serialized configuration remain available. Translation
-lookup resolves these tokens; renderers choose plain accessible text, fixed HTML
-fragments for SSR and PRO templates, or `ui/label.ts` DOM nodes. Explicit `label`
-uses only text and breaks. Rich labels flatten lists in phrasing-only contexts.
-The playground binds the attribute to the web component and does not format it itself.
+`secure_content` retains legacy tag stripping outside descriptions, variables, and
+label fields. The DOM-free `core/label.ts` policy compiles labels into text and
+fixed tokens at config and locale ingestion. SSR and browser renderers project these
+tokens for each host; explicit `label` renders only text and breaks. The playground
+passes labels to the web component without formatting them itself.
 DOM-free `atcb_action` output uses registered locale packs and fallback text;
 locale asset loading is browser-only and separate from PRO configuration fetching.
 Descriptions remain literal through ingestion. Variables are substituted before all

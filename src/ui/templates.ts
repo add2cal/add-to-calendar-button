@@ -20,7 +20,8 @@ import { set_sizes } from './positioning';
 import { debounce_leading } from '../core/util';
 import { translate_hook, translate_text } from '../i18n/index';
 import { log_event } from '../core/events';
-import { label_field, label_text } from '../core/label';
+import { label_text } from '../core/label';
+import { config_labels } from '../core/config-labels';
 import type { Label, LabelMode } from '../core/label';
 import { label_node } from './label';
 import { generate_rsvp_form } from './pro';
@@ -178,7 +179,7 @@ function dateButtonMeta(data: ATCBConfig, subEventIn: string | number = 'all', f
         return { text: translate_hook('expired', data) };
       }
     }
-    const explicit = label_field(data, 'label');
+    const explicit = config_labels(data)?.explicit;
     return explicit ? { text: explicit, mode: 'breaks' } : { text: translate_hook('label.addtocalendar', data) };
   })();
   const cancelledInfo = (function () {
@@ -266,7 +267,7 @@ function buttonTemplate(host: ShadowRoot, data: ATCBConfig): TemplateResult {
     const buttonId = oneOption && data.buttonsList ? data.identifier + '-' + option : (data.identifier as string);
     // label text (buttonsList with multiple options uses the option label)
     const optionLabel = oneOption && data.buttonsList && data.options!.length > 1 ? translate_hook(`${data.options![`${index}`]}`, data) : undefined;
-    const explicit = optionLabel === undefined ? label_field(data, 'label') : undefined;
+    const explicit = optionLabel === undefined ? config_labels(data)?.explicit : undefined;
     // label-content type coercion: non-buttonsList singletons render like a trigger
     const contentType = oneOption ? (!data.buttonsList ? 'trigger' : option) : 'trigger';
     const text = labelText(data, contentType, optionLabel ?? explicit ?? '');

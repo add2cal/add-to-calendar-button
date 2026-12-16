@@ -25,12 +25,12 @@ executed count can be checked independently of job status. PRs targeting `main` 
 complete release gate: both Chrome binaries, package/SSR checks, static checks, and the
 separate VoiceOver + NVDA jobs.
 
-| Script                       | Tier                | Content                                                                                 | When                   |
-| ---------------------------- | ------------------- | --------------------------------------------------------------------------------------- | ---------------------- |
-| `npm run test`               | Smoke               | Browser smoke, load and recurrence cases plus Node SSR and field/description cases      | DEFAULT / PRs to dev   |
-| `npm run test:extended`      | Reduced             | all reduced feature groups, including smoke (`test/wc-tests/` + `test/wc-tests-smoke/`) | on demand / pre-merge  |
-| `npm run test:full`          | Full Cartesian      | browser matrix including reduced                                                        | PRs to main / releases |
-| `npm run test:screen-reader` | Real screen readers | 9 Guidepup scenarios on the current reader OS                                           | CI accessibility jobs  |
+| Script                       | Tier                | Content                                                                                                        | When                   |
+| ---------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `npm run test`               | Smoke               | Browser smoke, load and recurrence cases plus Node SSR and field/description cases                             | DEFAULT / PRs to dev   |
+| `npm run test:extended`      | Reduced             | all reduced feature groups, 360 hand-written cases including smoke (`test/wc-tests/` + `test/wc-tests-smoke/`) | on demand / pre-merge  |
+| `npm run test:full`          | Full Cartesian      | 570 browser cases including reduced                                                                            | PRs to main / releases |
+| `npm run test:screen-reader` | Real screen readers | 9 Guidepup scenarios on the current reader OS                                                                  | CI accessibility jobs  |
 
 Every script first runs `test/test-prep.js`, which builds `dist/` (the WC-level tests
 import the built module) and executes the Node import smoke test.
