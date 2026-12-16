@@ -18,14 +18,12 @@ import fs from 'fs-extra';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
+import { getWorkerAssetsDir } from '@cloudflare/build-output-utils';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
-// The Cloudflare adapter places static assets under dist/client/; fall back
-// to dist/ for plain static builds.
-const _distBase = path.join(rootDir, 'dist');
-const distDir = fs.existsSync(path.join(_distBase, 'client')) ? path.join(_distBase, 'client') : _distBase;
+const distDir = getWorkerAssetsDir(rootDir);
 const contentDir = path.join(rootDir, 'src', 'content');
 
 console.log('🚀 Starting llms.txt generation...');
@@ -103,7 +101,7 @@ function loadThemeConfig() {
     }
 
     // onDemandRenderedCollections - collections rendered SSR (no static HTML
-    // in /dist), e.g. ['articles', 'integration_options'].
+    // in the Worker assets), e.g. ['articles', 'integration_options'].
     const onDemandMatch = themeConfigContent.match(/onDemandRenderedCollections:\s*\[([\s\S]*?)\]/);
     if (onDemandMatch) {
       config.onDemandRenderedCollections = onDemandMatch[1]
@@ -272,7 +270,7 @@ function matchesAnyPattern(urlPath, patterns) {
 }
 
 // ---------------------------------------------------------------------------
-// Page discovery (from /dist)
+// Page discovery from prerendered HTML
 // ---------------------------------------------------------------------------
 
 function getDistPages(config) {
@@ -409,7 +407,7 @@ function eventUrlPath(item, defaultLocale, prefixDefaultLocale) {
 /**
  * Resolve a collection's overview page (e.g. `/blog`, `/integration`) for the
  * default locale. Returns `{ url, title, description }` only if the overview was
- * built as static HTML in /dist AND is not knocked out by `excludePagesPattern`.
+ * built as static HTML and is not knocked out by `excludePagesPattern`.
  * Used when a collection is rendered on-demand (no static detail pages exist),
  * so we link to its entry point instead of dropping the content entirely.
  */
@@ -461,7 +459,7 @@ async function generateLLMFiles() {
 
   // Discover pages
   const distPages = getDistPages(config);
-  console.log(`📄 Found ${distPages.length} HTML pages in /dist`);
+  console.log(`📄 Found ${distPages.length} HTML pages in the Worker assets`);
 
   // Discover collections
   const articleItems = scanCollectionDir(path.join(contentDir, 'articles'), defaultLocale);
@@ -572,7 +570,7 @@ async function generateLLMFiles() {
 
   // ---- Articles ----
   // When the `articles` collection is rendered on-demand, no static article
-  // pages exist in /dist. Rather than listing items we cannot reliably link
+  // pages exist in the build. Rather than listing items we cannot reliably link
   // to, point agents at the /blog overview as the entry point.
   const articlesOnDemand = config.onDemandRenderedCollections.includes('articles');
   if (articlesOnDemand && llms.addArticles !== 'none') {
@@ -599,7 +597,7 @@ async function generateLLMFiles() {
 
   // ---- Events ----
   // Mirrors the Articles logic: when the `events` collection is rendered
-  // on-demand, no static event pages exist in /dist, so we point agents at the
+  // on-demand, no static event pages exist in the build, so we point agents at the
   // /events overview instead of listing items we cannot reliably link to.
   const eventsOnDemand = config.onDemandRenderedCollections.includes('events');
   if (eventsOnDemand && llms.addEvents !== 'none') {

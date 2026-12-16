@@ -1,7 +1,7 @@
 import { tzlib_get_offset, tzlib_get_timezones } from 'timezones-ical-library';
 import { translate_via_time_zone, format_datetime, map_special_time_zones } from './dates';
 import { decodeHTMLStrict } from 'entities/decode';
-import { description_html, rewrite_html_elements, secure_content } from './text';
+import { description_html, htmlBreak, rewrite_html_elements, secure_content } from './text';
 import { generate_uuid, apply_transformation } from './pure-util';
 import { decorate_data_rrule, decorate_data_recurring_events } from './decorate-recurrence';
 import type { ATCBConfig, ATCBInputConfig, ATCBDateEntry } from '../types';
@@ -153,7 +153,7 @@ function decorate_data_description(data: ATCBConfig, i: number): ATCBConfig {
   let description = data.dates![`${i}`]!.description;
   if (description) {
     // Legacy raw breaks remain supported; other raw tags stay literal text.
-    description = description.replace(/<br\s*\/?>/gi, '[br]');
+    description = description.replace(htmlBreak, '[br]');
     // store a clean description copy without the URL magic for Yahoo, MS Teams, ...
     const descriptionHtmlFree = decodeHTMLStrict(rewrite_html_elements(description, true, false, true));
     // ... and iCal
@@ -184,9 +184,9 @@ function replace_custom_variables(data: ATCBConfig, i: number): ATCBConfig {
   const dateEntry = data.dates![`${i}`]!;
   for (const key in data.customVar) {
     const value = data.customVar[`${key}`];
-    for (const field of ['name', 'location'] as const) {
-      dateEntry[field] = replace_placeholder(dateEntry[field], key, secure_content(String(value), false));
-    }
+    const cleanValue = secure_content(String(value), false);
+    dateEntry.name = replace_placeholder(dateEntry.name, key, cleanValue);
+    dateEntry.location = replace_placeholder(dateEntry.location, key, cleanValue);
     dateEntry.description = replace_placeholder(dateEntry.description as string | undefined, key, value);
   }
   return data;

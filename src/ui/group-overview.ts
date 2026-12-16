@@ -2,6 +2,10 @@ import { rewrite_html_elements, secure_content, strip_unsafe_keys } from '../cor
 import { icons } from '../core/globals';
 import { getOccurrencesInRange, getOccurrencesInRangeAsync } from '../core/dates';
 import { ensure_locale, translate_hook } from '../i18n';
+import { label_text } from '../core/label';
+import { ingest_config_labels } from '../core/config-labels';
+import type { Label } from '../core/label';
+import { label_node } from './label';
 import { ensure_style } from '../styles/css-template';
 import { fetch_with_context } from '../core/fetch';
 import type { ATCBConfig, ATCBGroupOverviewConfig, ATCBInputConfig } from '../types';
@@ -246,7 +250,7 @@ function blur_after_pointer_selection(select: HTMLSelectElement): void {
   });
 }
 
-function render_event(event: OverviewEvent, config: NormalizedOverviewConfig, locale: string, dev: boolean, addLabel: string, onAdd: (event: OverviewEvent, trigger: HTMLElement) => void): HTMLLIElement {
+function render_event(event: OverviewEvent, config: NormalizedOverviewConfig, locale: string, dev: boolean, addLabel: Label, onAdd: (event: OverviewEvent, trigger: HTMLElement) => void): HTMLLIElement {
   const item = document.createElement('li');
   item.className = 'atcb-group-overview-item';
   if (config.noAdd) item.classList.add('atcb-group-overview-item-no-add');
@@ -345,7 +349,8 @@ function render_event(event: OverviewEvent, config: NormalizedOverviewConfig, lo
     const add = append_text(config.noDetails ? link : item, config.noDetails ? 'span' : 'button', config.type === 'list' ? '' : '+', 'atcb-group-overview-add');
     add.className = 'atcb-group-overview-add';
     if (config.type === 'list') {
-      const label = append_text(add, 'span', addLabel);
+      const label = append_text(add, 'span', '');
+      label.append(label_node(addLabel));
       label.className = 'atcb-group-overview-add-label';
       const symbol = append_text(add, 'span', '+');
       symbol.className = 'atcb-group-overview-add-symbol';
@@ -355,7 +360,7 @@ function render_event(event: OverviewEvent, config: NormalizedOverviewConfig, lo
       add.setAttribute('aria-hidden', 'true');
     } else {
       (add as HTMLButtonElement).type = 'button';
-      add.setAttribute('aria-label', config.type === 'list' ? `${addLabel}: ${event.title}` : `Add ${event.title} to calendar`);
+      add.setAttribute('aria-label', config.type === 'list' ? `${label_text(addLabel)}: ${event.title}` : `Add ${event.title} to calendar`);
       add.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -388,6 +393,7 @@ async function render_group_overview(input: ATCBInputConfig, signal: AbortSignal
   }
   const locale = typeof input.language === 'string' ? input.language.replace('_', '-') : 'en';
   const translationData = { ...input, language: locale } as ATCBConfig;
+  ingest_config_labels(translationData);
   await ensure_locale(translationData);
   const emptyLabel = translate_hook('group_overview.empty', translationData);
   const addLabel = translate_hook('label.addtocalendar', translationData);
@@ -433,7 +439,8 @@ async function render_group_overview(input: ATCBInputConfig, signal: AbortSignal
     const yearEvents = events.filter((event) => event.year === year);
     if (yearEvents.length === 0) {
       if (year === currentYear) {
-        const empty = append_text(results, 'p', emptyLabel, 'atcb-group-overview-empty');
+        const empty = append_text(results, 'p', '', 'atcb-group-overview-empty');
+        empty.append(label_node(emptyLabel));
         empty.className = 'atcb-group-overview-empty';
       }
       if (monthSelect) monthSelect.replaceChildren();

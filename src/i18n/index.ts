@@ -1,4 +1,6 @@
-import { safe_html } from '../core/text';
+import { compile_label_pack, label_html, label_text } from '../core/label';
+import { config_labels } from '../core/config-labels';
+import type { Label, LabelPack } from '../core/label';
 import { resolve_script_base } from '../core/script-base';
 import { resolve_style_source } from '../core/style-source';
 import { atcbVersion } from '../core/globals';
@@ -79,6 +81,18 @@ const calendarNames: { [key: string]: string } = {
  */
 const atcbLocaleRegistryKey = Symbol.for('add-to-calendar-button.locale-registry');
 const atcbLocaleRegistryHost = globalThis as typeof globalThis & { [key: symbol]: unknown };
+const localeLabels = new WeakMap<I18nStrings[string], LabelPack>();
+
+function locale_labels(pack: I18nStrings[string]): LabelPack {
+  let labels = localeLabels.get(pack);
+  if (!labels) {
+    // A second bundle can register a pack in the shared public registry.
+    labels = compile_label_pack(pack);
+    localeLabels.set(pack, labels);
+  }
+  return labels;
+}
+
 const i18nStrings: I18nStrings = (() => {
   const registry: I18nStrings = {
     en: { ...calendarNames, ...flatten_translations(enStrings as NestedTranslations) },
@@ -88,6 +102,7 @@ const i18nStrings: I18nStrings = (() => {
   if (registeredLocaleRegistry && typeof registeredLocaleRegistry === 'object') {
     Object.assign(registry, registeredLocaleRegistry);
   }
+  for (const pack of Object.values(registry)) locale_labels(pack);
   // eslint-disable-next-line security/detect-object-injection -- Symbol key is package-owned and constant
   atcbLocaleRegistryHost[atcbLocaleRegistryKey] = registry;
   return registry;
@@ -150,7 +165,9 @@ function flatten_translations(strings: NestedTranslations, prefix: string = ''):
  * locale modules and custom setups.
  */
 function register_locale(language: string, strings: NestedTranslations | { [key: string]: string }): void {
-  i18nStrings[`${language}`] = { ...calendarNames, ...flatten_translations(strings as NestedTranslations) };
+  const pack = { ...calendarNames, ...flatten_translations(strings as NestedTranslations) };
+  locale_labels(pack);
+  i18nStrings[`${language}`] = pack;
 }
 
 function locale_base_url(data: ATCBConfig): string {
@@ -204,35 +221,39 @@ async function ensure_locale(data: ATCBConfig): Promise<void> {
   await pendingLocaleLoads.get(language);
 }
 
-function translate(identifier: string, language?: string): string {
-  // set default language
-  if (!language) {
-    language = 'en';
-  }
+function translation_pack(identifier: string, language = 'en'): I18nStrings[string] | undefined {
   const pack = i18nStrings[`${language}`];
-  // return string, if available
-  if (pack && pack[`${identifier}`]) {
-    return pack[`${identifier}`]!;
+  if (pack && Object.prototype.hasOwnProperty.call(pack, identifier) && typeof pack[`${identifier}`] === 'string' && pack[`${identifier}`] !== '') {
+    return pack;
   }
   // regional locales (like en_GB) fall back to their base language
   if (language.length > 2) {
-    return translate(identifier, language.substring(0, 2));
+    return translation_pack(identifier, language.substring(0, 2));
   }
   // try English as fallback, if not already used before
   if (language !== 'en') {
-    return translate(identifier, 'en');
+    return translation_pack(identifier, 'en');
   }
-  // if nothing found, return the original identifier
-  return identifier;
+  return undefined;
+}
+
+function translate(identifier: string, language?: string): string {
+  return translation_pack(identifier, language || 'en')?.[`${identifier}`] ?? identifier;
 }
 
 // hook, which can be used to override all potential "hard" strings by setting the key as option key and the intended string as value
-function translate_hook(identifier: string, data: ATCBConfig): string {
-  if (data.customLabels && data.customLabels[`${identifier}`] && data.customLabels[`${identifier}`] !== '') {
-    return safe_html(data.customLabels[`${identifier}`]!);
-  } else {
-    return translate(identifier, (data.translationLocale as string) || data.language);
-  }
+function translate_hook(identifier: string, data: ATCBConfig, suffix = ''): Label {
+  const pack = translation_pack(identifier, data.translationLocale || data.language);
+  const parts = config_labels(data)?.custom[`${identifier}`] ?? (pack && locale_labels(pack)[`${identifier}`]) ?? [identifier];
+  return suffix ? [...parts, suffix] : parts;
 }
 
-export { translate_hook, translate, register_locale, ensure_locale, availableLanguages, rtlLanguages, i18nStrings };
+function translate_html(identifier: string, data: ATCBConfig, flow = false): string {
+  return label_html(translate_hook(identifier, data), flow ? 'flow' : 'phrasing');
+}
+
+function translate_text(identifier: string, data: ATCBConfig): string {
+  return label_text(translate_hook(identifier, data));
+}
+
+export { translate_hook, translate_html, translate_text, translate, register_locale, ensure_locale, availableLanguages, rtlLanguages, i18nStrings };

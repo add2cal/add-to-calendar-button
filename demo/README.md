@@ -6,7 +6,7 @@ It provides the public demo, playground, configuration reference, examples, inte
 
 ## Requirements
 
-- Node.js 22.22.3 or newer
+- Node.js 22.23.4+, 24.22.0+, or 26.12.0+ within the respective major release
 - npm
 
 ## Development
@@ -37,13 +37,16 @@ To format and autofix owned source files:
 npm run fix
 ```
 
+## Deployment
+
+From `demo/`, run `npm run build`, `npm run check:artifacts`, then `npm run deploy`. The deploy command uploads the existing build from `.cloudflare/output/v1/`, including the `llms.txt` generated after Astro finishes. Worker settings live in `cloudflare.config.ts`.
+
 ## Project Structure
 
 - Routes live in `src/pages/`; shared page implementations live in `src/components/`.
 - UI strings are in `src/i18n/{en,de,fr,es}.json`.
 - FAQ answers are Markdown files in `src/content/faq-answers/<locale>/`.
 - Product and LLM settings are in `theme.config.ts`.
-- Edit source only; generated build output belongs in `dist/`.
 
 ## Product Boundary
 

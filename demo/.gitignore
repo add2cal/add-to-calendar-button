@@ -6,6 +6,7 @@ bun.lockb
 
 # Tmp framework files
 .astro
+.cloudflare
 .wrangler
 
 # Logs

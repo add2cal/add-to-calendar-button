@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { getWorkerAssetsDir } from '@cloudflare/build-output-utils';
 
-const clientDir = resolve('dist/client');
+const clientDir = getWorkerAssetsDir(process.cwd());
 const readArtifact = (path) => readFileSync(resolve(clientDir, path), 'utf8');
 
 const homepage = readArtifact('index.html');

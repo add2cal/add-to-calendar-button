@@ -33,6 +33,30 @@ function hasGroupOverviewSkeleton(html) {
   return /<div class="[^"]*\batcb-ssr-group-overview-skeleton\b[^"]*"[^>]*aria-hidden="true"/.test(html);
 }
 
+test('S-24: sync SSR emits only supported host attributes with normalized aliases and escaped values', () => {
+  const html = atcb_generate_ssr_html({ name: `Tom's "A & B" <meeting>`, startdate: '2050-06-14', 'start-date': '2050-06-15', prokey: 'demo', instance: 2, cspnonce: 'demoNonce', 'data-theme': 'blue' });
+  const hostTag = html.slice(0, html.indexOf('>'));
+  assert.ok(hostTag.includes(' name="Tom&#39;s &quot;A &amp; B&quot; &lt;meeting&gt;"'));
+  assert.ok(hostTag.includes(' start-date="2050-06-15"'));
+  assert.ok(hostTag.includes(' prokey="demo"'));
+  assert.ok(hostTag.includes(' instance="2"'));
+  assert.ok(hostTag.includes(' cspnonce="demoNonce"'));
+  assert.ok(!hostTag.includes(' data-theme='));
+});
+
+test('S-25: async SSR filters fetched attributes but retains shell capability and client controls', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(proEvtConfig({ public_event_overview: true, 'data-theme': 'blue', name: 'Planning & Review' })), { status: 200 }));
+  const html = await atcb_generate_ssr_html_async({ proKey: PRO_EVT_KEY, instance: '2', 'group-overview': true });
+  const hostTag = html.slice(0, html.indexOf('>'));
+  assert.ok(hasGroupOverviewSkeleton(html));
+  assert.ok(hostTag.includes(' name="Planning &amp; Review"'));
+  assert.ok(hostTag.includes(` prokey="${PRO_EVT_KEY}"`));
+  assert.ok(hostTag.includes(' group-overview="true"'));
+  assert.ok(hostTag.includes(' instance="2"'));
+  assert.ok(!hostTag.includes(' data-theme='));
+  assert.ok(!hostTag.includes(' public-event-overview='));
+});
+
 test('S-03: default shell carries host attributes (official kebab names), DSD template, styles and the real label', () => {
   const html = atcb_generate_ssr_html({ name: 'Launch', startDate: '2050-06-15', language: 'de', identifier: 'ssr-s03', iCalFileName: 'invite', useUserTZ: true });
   assert.ok(html.startsWith('<add-to-calendar-button class="add-to-calendar atcb-light"'), 'host tag with light mode class');
@@ -54,9 +78,10 @@ test('S-03b: customLabels overrides the SSR trigger label for object and JSON-st
   assert.ok(objectInput.includes('aria-label="Custom object label"'), 'object customLabels value reaches the accessible label');
   assert.ok(!objectInput.includes('Im Kalender speichern'), 'custom label wins over the locale pack');
 
-  const stringInput = atcb_generate_ssr_html({ name: 'X', customLabels: '{"label.addtocalendar":"Custom [b]string[/b]"}' });
-  assert.ok(stringInput.includes('>Custom <b>string</b></span>'), 'JSON-string customLabels uses the same safe formatting as the client');
-  assert.ok(stringInput.includes('aria-label="Custom &lt;b&gt;string&lt;/b&gt;"'), 'formatted custom label remains attribute-safe');
+  const stringInput = atcb_generate_ssr_html({ name: 'X', customLabels: '{"label.addtocalendar":"[ol][li]<b>Custom</b>[/li][li]<i>string</i>{br}Later[/li][/ol]"}' });
+  const visible = stringInput.match(/<span class="atcb-text"[^>]*>(.*?)<\/span>/)?.[1];
+  assert.equal(visible?.trim(), '<strong>Custom</strong> <em>string</em><br>Later');
+  assert.ok(stringInput.includes('aria-label="Custom string Later"'), 'formatted custom label has a plain accessible name');
 
   const explicit = atcb_generate_ssr_html({ name: 'X', label: 'Explicit label', customLabels: { 'label.addtocalendar': 'Custom label' } });
   assert.ok(explicit.includes('>Explicit label</span>'), 'explicit label retains precedence over customLabels');
@@ -168,8 +193,29 @@ test('S-09: attribute values and label text are escaped', () => {
   assert.ok(html.includes('x&lt;y &amp; z'), 'text escaping');
   assert.ok(!html.includes('<y & z'), 'no raw injection');
   const quoted = atcb_generate_ssr_html({ label: `Tom's "label" &amp; <br>` });
-  assert.ok(quoted.includes('aria-label="Tom&#39;s &quot;label&quot; &amp;amp; &lt;br&gt;"'), 'attributes encode both quote styles and literal entities');
-  assert.ok(quoted.includes(`>Tom's "label" &amp;amp; &lt;br&gt;</span>`), 'text nodes retain quotes without interpreting markup or existing entities');
+  assert.ok(quoted.includes('aria-label="Tom&#39;s &quot;label&quot; &amp;amp;"'), 'attributes encode both quote styles and literal entities');
+  assert.ok(quoted.includes(`>Tom's "label" &amp;amp; <br></span>`), 'plain breaks are rendered without interpreting existing entities');
+  for (const [buttonStyle, endTag, buttonsList] of [
+    ['default', 'span', false],
+    ['date', 'div', false],
+    ['default', 'span', true],
+  ]) {
+    const formatted = atcb_generate_ssr_html({ buttonStyle, buttonsList, options: ['google'], label: '[strong]Save[/strong]{br}{em}Later{/em}<BR />Today<br class="spacer">' });
+    assert.ok(formatted.includes(`>Save<br>Later<br>Today&lt;br class="spacer"&gt;</${endTag}>`), `${buttonStyle} label contains text and breaks only (buttonsList: ${buttonsList})`);
+    assert.ok(formatted.includes('aria-label="Save Later Today&lt;br class=&quot;spacer&quot;&gt;"'));
+    const literal = atcb_generate_ssr_html({ buttonStyle, buttonsList, options: ['google'], label: 'Save [Team<br>Workshop] [<br class="wide] <br>">] [b]Room<BR />Two' });
+    assert.ok(literal.includes(`>Save [Team<br>Workshop] [&lt;br class="wide] &lt;br&gt;"&gt;] [b]Room<br>Two</${endTag}>`), `${buttonStyle} preserves standalone breaks in literal text only`);
+    assert.ok(literal.includes('aria-label="Save [Team Workshop] [&lt;br class=&quot;wide] &lt;br&gt;&quot;&gt;] [b]Room Two"'));
+    for (const [open, close] of [
+      ['[li]', '[/li]'],
+      ['[ol]', '[/ol]'],
+      ['[b]'.repeat(33), '[/b]'.repeat(33)],
+    ]) {
+      const rejected = atcb_generate_ssr_html({ buttonStyle, buttonsList, options: ['google'], label: `Save ${open}Room<br>Two${close}` });
+      assert.ok(rejected.includes(`>Save ${open}Room<br>Two${close}</${endTag}>`), `${buttonStyle} preserves a break in rejected formatting: ${open}`);
+      assert.ok(rejected.includes(`aria-label="Save ${open}Room Two${close}"`));
+    }
+  }
 });
 
 test('S-10: unknown languages fall back to the english label', () => {
@@ -266,6 +312,23 @@ test('S-17: custom-css, style-light and style-dark reach the shell', () => {
   assert.ok(!evil.includes('<link'), 'scheme allowlist blocks hostile css urls');
   assert.throws(() => atcb_generate_ssr_html({ name: 'X', styleLight: '--x: 1; }</style><script>dummy</script>' }), /script/i, 'script tags are rejected in every field');
   assert.throws(() => atcb_generate_ssr_html({ name: 'X', customLabels: '{"label.addtocalendar":"\\u003cscr\\u0069pt>dummy"}' }), /script/i, 'JSON escapes cannot bypass the field policy');
+});
+
+test('S-17b: both SSR renderers guard inline stylesheet overrides and retain ordinary declarations', async () => {
+  const incomplete = '--boundary-note: "Incomplete </StYlE';
+  const light = '--btn-background: #2f4377; --label: "3 < 5";';
+  const dark = '--btn-background: #000;';
+
+  for (const render of [atcb_generate_ssr_html, atcb_generate_ssr_html_async]) {
+    const lightShell = await render({ name: 'X', 'style-light': light, 'style-dark': incomplete });
+    assert.ok(lightShell.includes(`:host{${light}}`));
+    assert.ok(!lightShell.includes(':host(.atcb-dark){--boundary-note:'));
+    assert.ok(lightShell.includes('style-dark="--boundary-note: &quot;Incomplete &lt;/StYlE"'));
+
+    const darkShell = await render({ name: 'X', 'style-light': incomplete, 'style-dark': dark });
+    assert.ok(darkShell.includes(`:host(.atcb-dark){${dark}}`));
+    assert.ok(!darkShell.includes(':host{--boundary-note:'));
+  }
 });
 
 test('S-18: non-splitted button with hideTextLabelButton drops the text span and adds the atcb-no-text class', () => {

@@ -77,6 +77,9 @@ Node security cases in `test/ssr-node/field-text.test.mjs` and
 - FIELD-03: script tags are rejected in nested field values
 - FIELD-04: URI fields cannot carry literal newlines
 - FIELD-05: cleanup preserves literal descriptions and variables without changing other fields
+- FIELD-06: config labels compile to text and tokens before host projection
+- FIELD-07: cleanup is stable and does not create formatting
+- FIELD-08: shipped, registered and fetched locale packs share the token policy
 - ICAL-SEC-01: event text cannot inject a second VEVENT or property
 - ICAL-SEC-02: validation rejects newline-bearing URLs and attachment URLs
 - ICAL-SEC-03: custom variables cannot assemble script tags after cleanup
@@ -109,6 +112,21 @@ Description preservation cases also run in the default suite:
 - DESC-UI-attributes: literal descriptions survive ingestion and provider HTML without becoming markup
 - DESC-UI-json: literal descriptions survive ingestion and provider HTML without becoming markup
 - DESC-UI-ssr: literal descriptions survive ingestion and provider HTML without becoming markup
+
+### Date hover labels (`date-hover-label.test.js`)
+
+- DATE-LABEL-01: explicit date hover labels render only text and breaks
+- DATE-LABEL-02: subevent hover labels use the same formatting for custom translations
+- DATE-LABEL-03: explicit subevent hover labels render only text and breaks
+- LABEL-01: explicit and option labels use distinct markup and plain accessible names
+
+### Locale boundaries (`pro-locale-text.test.js`, `action-locale.test.mjs`)
+
+- PRO-LOCALE-01: RSVP applies the same formatting to locale packs and custom labels
+- PRO-LOCALE-02: the share button keeps focus, shows literal copied feedback and resets its formatted label
+- PRO-LOCALE-03: closed inline RSVPs keep literal locale text, custom formatting and expiration precedence
+- ACTION-01: DOM-free calendar link generation needs no locale request
+- ACTION-02: DOM-free PRO generation still loads the event configuration
 
 Also part of the default run (long-standing quick tests):
 
@@ -541,12 +559,15 @@ The same Node tier also covers the DOM-free utility entry in `test/ssr-node/util
 - S-15: bare boolean attributes (empty string, like frameworks serialize them) count as true
 - S-16: quoted comma-separated options strings parse like the client attribute parser
 - S-17: custom-css, style-light and style-dark reach the shell
+- S-17b: both SSR renderers guard inline stylesheet overrides and retain ordinary declarations
 - S-18: non-splitted button with hideTextLabelButton drops the text span and adds the atcb-no-text class
 - S-19: buttonsList sorts options alphabetically to match the client decorate-options sort
 - S-20: pastDateHandling=hide omits the shell only when all non-recurring dates are past; mixed and disable cases retain it
 - S-21: dynamic SSR dates accept only today or ISO dates with a bounded numeric offset
 - S-22: group overview renders one inert select skeleton and two event skeleton blocks instead of a button
 - S-23: async SSR follows the public-group/subscription branch rules and preserves the two overview host controls
+- S-24: sync SSR emits only supported host attributes with normalized aliases and escaped values
+- S-25: async SSR filters fetched attributes but retains shell capability and client controls
 
 ## Group Z - SSR shell hydration (test/wc-tests/r-Z-ssr-hydration.test.js)
 

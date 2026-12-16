@@ -16,6 +16,9 @@ const SPECIAL_OFFICIAL_NAMES: { [param: string]: string } = {
   useUserTZ: 'use-user-tz',
 };
 
+// Host controls outside the ordinary client config scan.
+const wcHostControlParams = ['instance', 'proKey'] as const;
+
 /**
  * The official kebab-case attribute name for a config param.
  */
@@ -71,14 +74,11 @@ function getConfigAttribute(el: Element, param: string): string | null {
  */
 function observedConfigAttributes(params: (keyof ATCBInputConfig)[]): string[] {
   const names = new Set<string>();
-  for (const param of params) {
+  for (const param of [...params, ...wcHostControlParams]) {
     names.add(officialAttributeName(param));
     names.add(legacyAttributeName(param));
-  }
-  for (const extra of ['instance', 'prokey', 'pro-override', 'prooverride']) {
-    names.add(extra);
   }
   return [...names];
 }
 
-export { officialAttributeName, legacyAttributeName, resolveAttributeName, hasConfigAttribute, getConfigAttribute, observedConfigAttributes };
+export { officialAttributeName, legacyAttributeName, resolveAttributeName, hasConfigAttribute, getConfigAttribute, observedConfigAttributes, wcHostControlParams };

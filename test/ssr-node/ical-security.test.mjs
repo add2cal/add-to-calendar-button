@@ -118,7 +118,7 @@ test('ICAL-SEC-09: host overrides still bypass static files for dynamic generati
     ['customVar', { text: 'value' }],
   ]) {
     const data = await config({ icsFile: 'https://example.com/event.ics' });
-    data[key] = value;
+    Reflect.set(data, key, value);
     const host = { host: { getAttribute: (name) => (name === key ? 'override' : null) } };
     assert.equal(static_ics_file(host, data, 'all'), '');
     assert.equal(generate_ical(host, data, 'ical', 'all', false, true).kind, 'dynamic');
