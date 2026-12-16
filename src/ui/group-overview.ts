@@ -2,7 +2,8 @@ import { rewrite_html_elements, secure_content, strip_unsafe_keys } from '../cor
 import { icons } from '../core/globals';
 import { getOccurrencesInRange, getOccurrencesInRangeAsync } from '../core/dates';
 import { ensure_locale, translate_hook } from '../i18n';
-import { label_text } from '../core/label';
+import { ingest_config_labels, label_text } from '../core/label';
+import type { Label } from '../core/label';
 import { label_node } from './label';
 import { ensure_style } from '../styles/css-template';
 import { fetch_with_context } from '../core/fetch';
@@ -248,7 +249,7 @@ function blur_after_pointer_selection(select: HTMLSelectElement): void {
   });
 }
 
-function render_event(event: OverviewEvent, config: NormalizedOverviewConfig, locale: string, dev: boolean, addLabel: string, onAdd: (event: OverviewEvent, trigger: HTMLElement) => void): HTMLLIElement {
+function render_event(event: OverviewEvent, config: NormalizedOverviewConfig, locale: string, dev: boolean, addLabel: Label, onAdd: (event: OverviewEvent, trigger: HTMLElement) => void): HTMLLIElement {
   const item = document.createElement('li');
   item.className = 'atcb-group-overview-item';
   if (config.noAdd) item.classList.add('atcb-group-overview-item-no-add');
@@ -391,6 +392,7 @@ async function render_group_overview(input: ATCBInputConfig, signal: AbortSignal
   }
   const locale = typeof input.language === 'string' ? input.language.replace('_', '-') : 'en';
   const translationData = { ...input, language: locale } as ATCBConfig;
+  ingest_config_labels(translationData);
   await ensure_locale(translationData);
   const emptyLabel = translate_hook('group_overview.empty', translationData);
   const addLabel = translate_hook('label.addtocalendar', translationData);

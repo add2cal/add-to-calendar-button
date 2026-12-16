@@ -6,6 +6,7 @@ import { position_shadow_button, position_shadow_button_listener, manage_body_sc
 import { debounce, debounce_leading } from '../core/util';
 import { translate_hook, translate_text } from '../i18n/index';
 import { label_text } from '../core/label';
+import type { Label } from '../core/label';
 import { label_node } from './label';
 import { load_css, set_light_mode } from '../element/index';
 import { log_event } from '../core/events';
@@ -26,7 +27,7 @@ function close_modal_list_if_idle(host: ShadowRoot, data: ATCBConfig): void {
 
 // GENERATE THE ACTUAL BUTTON
 // helper function to generate the labels for the button and list options
-function generate_label(host: ShadowRoot, data: ATCBConfig, parent: HTMLElement, type: string, icon: boolean = false, text: string = '', oneOption: boolean = false): void {
+function generate_label(host: ShadowRoot, data: ATCBConfig, parent: HTMLElement, type: string, icon: boolean = false, text: Label = '', oneOption: boolean = false): void {
   // setting IDs and adding event listeners
   switch (type) {
     case 'trigger':
@@ -147,7 +148,7 @@ function generate_label(host: ShadowRoot, data: ATCBConfig, parent: HTMLElement,
   generate_label_content(data, parent, type, icon, text, oneOption);
 }
 
-function generate_label_content(data: ATCBConfig, parent: HTMLElement, type: string, icon: boolean, text: string, oneOption: boolean): void {
+function generate_label_content(data: ATCBConfig, parent: HTMLElement, type: string, icon: boolean, text: Label, oneOption: boolean): void {
   if (!data.buttonsList && oneOption) type = 'trigger';
   const defaultTriggerText = (function () {
     if (data.pastDateHandling != 'none') {
@@ -221,7 +222,7 @@ function generate_dropdown_list(host: ShadowRoot, data: ATCBConfig): HTMLDivElem
     const listHeadline = document.createElement('div');
     listHeadline.classList.add('atcb-list-modal-headline');
     listHeadline.setAttribute('part', 'atcb-list-modal-headline');
-    listHeadline.append(label_node(translate_hook('label.addtocalendar', data), true));
+    listHeadline.append(label_node(translate_hook('label.addtocalendar', data), 'flow'));
     listHeader.append(listHeadline);
     optionsList.append(listHeader);
   }
@@ -372,9 +373,9 @@ async function create_modal(
   mainHost: ShadowRoot,
   data: ATCBConfig,
   icon: string = '',
-  headline?: string,
+  headline?: Label,
   content: string = '',
-  buttons: { href?: string; type?: string; label?: string; primary?: boolean; small?: boolean; id?: string }[] = [],
+  buttons: { href?: string; type?: string; label?: Label; primary?: boolean; small?: boolean; id?: string }[] = [],
   subEvents: (string | number)[] = [],
   keyboardTrigger: boolean = false,
   goto: { type?: string; id?: string } = {},
@@ -385,7 +386,7 @@ async function create_modal(
     return;
   }
   setActiveButton(data.identifier!);
-  const noHeadline = !headline || headline === '' || headline === undefined;
+  const noHeadline = !headline;
   // setting the stage
   const modalHost = await generate_modal_host(mainHost, data, false);
   const bgOverlay = (function () {
@@ -475,7 +476,7 @@ async function create_modal(
     const modalHeadline = document.createElement('div');
     modalHeadline.classList.add('atcb-modal-headline');
     modalHeadline.id = 'atcb-modal-headline-' + modalCount;
-    modalHeadline.append(label_node(headline as string));
+    modalHeadline.append(label_node(headline));
     modal.append(modalHeadline);
     if (dialogEl) {
       dialogEl.setAttribute('aria-labelledby', modalHeadline.id);

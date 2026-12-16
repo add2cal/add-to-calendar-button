@@ -6,7 +6,7 @@
  * inside the built dist bundle that the component populates), so the locale packs
  * the oracle needs are registered here explicitly from the JSON sources.
  */
-import { translate_hook, translate, register_locale, rtlLanguages, availableLanguages } from '../../src/i18n/index.ts';
+import { translate_text as translate_hook, translate, register_locale, rtlLanguages, availableLanguages } from '../../src/i18n/index.ts';
 import de from '../../src/i18n/locales/de.json';
 import fr from '../../src/i18n/locales/fr.json';
 import es from '../../src/i18n/locales/es.json';

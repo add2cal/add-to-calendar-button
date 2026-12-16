@@ -194,9 +194,14 @@ test('S-09: attribute values and label text are escaped', () => {
   const quoted = atcb_generate_ssr_html({ label: `Tom's "label" &amp; <br>` });
   assert.ok(quoted.includes('aria-label="Tom&#39;s &quot;label&quot; &amp;amp;"'), 'attributes encode both quote styles and literal entities');
   assert.ok(quoted.includes(`>Tom's "label" &amp;amp; <br></span>`), 'plain breaks are rendered without interpreting existing entities');
-  const formatted = atcb_generate_ssr_html({ label: '[strong]Save[/strong]{br}{em} Later{/em}<br class="spacer"> [ol][li]One[/li][li]Two[/li][/ol]' });
-  assert.ok(formatted.includes('<strong>Save</strong><br><em> Later</em>&lt;br class="spacer"&gt; One<br>Two</span>'));
-  assert.ok(formatted.includes('aria-label="Save Later&lt;br class=&quot;spacer&quot;&gt; One Two"'));
+  for (const [buttonStyle, endTag] of [
+    ['default', 'span'],
+    ['date', 'div'],
+  ]) {
+    const formatted = atcb_generate_ssr_html({ buttonStyle, label: '[strong]Save[/strong]{br}{em}Later{/em}<BR />Today<br class="spacer">' });
+    assert.ok(formatted.includes(`>Save<br>Later<br>Today&lt;br class="spacer"&gt;</${endTag}>`), `${buttonStyle} label contains text and breaks only`);
+    assert.ok(formatted.includes('aria-label="Save Later Today&lt;br class=&quot;spacer&quot;&gt;"'));
+  }
 });
 
 test('S-10: unknown languages fall back to the english label', () => {

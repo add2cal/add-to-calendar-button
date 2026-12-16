@@ -77,8 +77,9 @@ Node security cases in `test/ssr-node/field-text.test.mjs` and
 - FIELD-03: script tags are rejected in nested field values
 - FIELD-04: URI fields cannot carry literal newlines
 - FIELD-05: cleanup preserves literal descriptions and variables without changing other fields
-- FIELD-06: cleanup preserves only complete, attribute-free break tags
+- FIELD-06: config labels compile to text and tokens before host projection
 - FIELD-07: cleanup is stable and does not create formatting
+- FIELD-08: shipped, registered and fetched locale packs share the token policy
 - ICAL-SEC-01: event text cannot inject a second VEVENT or property
 - ICAL-SEC-02: validation rejects newline-bearing URLs and attachment URLs
 - ICAL-SEC-03: custom variables cannot assemble script tags after cleanup
@@ -114,9 +115,10 @@ Description preservation cases also run in the default suite:
 
 ### Date hover labels (`date-hover-label.test.js`)
 
-- DATE-LABEL-01: the main date hover label renders literal text and allowed formatting
+- DATE-LABEL-01: explicit date hover labels render only text and breaks
 - DATE-LABEL-02: subevent hover labels use the same formatting for custom translations
-- LABEL-01: main and calendar option labels share formatting and plain accessible names
+- DATE-LABEL-03: explicit subevent hover labels render only text and breaks
+- LABEL-01: explicit and option labels use distinct markup and plain accessible names
 
 ### Locale boundaries (`pro-locale-text.test.js`, `action-locale.test.mjs`)
 

@@ -1,9 +1,11 @@
-import { escape_html_text } from './text';
+import { escape_html_text, strip_unsafe_keys } from './text';
 
 type Container = 'strong' | 'em' | 'ol' | 'ul' | 'li';
 type ElementPart = { tag: Container; children: LabelPart[] };
 type LabelPart = string | { tag: 'br' } | ElementPart;
 type Frame = ElementPart & { start: number; delimiter: string };
+type Label = string | LabelPart[];
+type LabelMode = 'phrasing' | 'flow' | 'breaks';
 
 // Read complete candidates, including unsupported ones, without interpreting HTML
 // or decoding entities. Only the exact forms below can produce elements.
@@ -51,7 +53,7 @@ function angleEnd(value: string, from: number): number {
   return value.length;
 }
 
-function parse_label(value: string, flow = false): LabelPart[] {
+function parse_label(value: string): LabelPart[] {
   const root: LabelPart[] = [];
   const stack: Frame[] = [];
   const top = () => stack[stack.length - 1];
@@ -83,14 +85,8 @@ function parse_label(value: string, flow = false): LabelPart[] {
         const items = closed.children.filter((part) => typeof part !== 'string' || part.trim() !== '');
         if ((stack.length && top()?.tag !== 'li') || !items.every((item): item is ElementPart => typeof item !== 'string' && item.tag === 'li')) {
           children().push(value.slice(closed.start, end));
-        } else if (flow) {
-          children().push({ tag, children: items });
         } else {
-          // Controls and paragraphs may contain phrasing content only.
-          items.forEach((item, index) => {
-            if (index || (stack.length && children().length)) children().push({ tag: 'br' });
-            for (const part of item.children) children().push(part);
-          });
+          children().push({ tag, children: items });
         }
       } else if (tag === 'li' && !isList(top()?.tag)) {
         children().push(value.slice(closed.start, end));
@@ -106,18 +102,88 @@ function parse_label(value: string, flow = false): LabelPart[] {
   return root;
 }
 
-function label_text(value: string): string {
+// Keep normalized labels alongside their source objects without changing the
+// public registry, serialized config, or calendar fields. A changed value is
+// parsed anew; no user-supplied object is ever accepted as a token tree.
+const labelFields = new WeakMap<object, Map<string, { source: string; parts: LabelPart[] }>>();
+
+function label_field(owner: unknown, key: string): LabelPart[] | undefined {
+  if (!owner || typeof owner !== 'object' || Array.isArray(owner) || !Object.prototype.hasOwnProperty.call(owner, key)) return undefined;
+  const source = (owner as Record<string, unknown>)[`${key}`];
+  if (typeof source !== 'string' || source === '') return undefined;
+  let fields = labelFields.get(owner);
+  const cached = fields?.get(key);
+  if (cached?.source === source) return cached.parts;
+  if (!fields) labelFields.set(owner, (fields = new Map()));
+  const parts = parse_label(source);
+  fields.set(key, { source, parts });
+  return parts;
+}
+
+function ingest_label_fields(owner: unknown): void {
+  if (!owner || typeof owner !== 'object' || Array.isArray(owner)) return;
+  for (const key of Object.keys(owner)) label_field(owner, key);
+}
+
+function ingest_config_labels(config: { label?: unknown; customLabels?: unknown; ty?: unknown; rsvp?: unknown }): void {
+  label_field(config, 'label');
+  if (typeof config.customLabels === 'string') {
+    const source = config.customLabels.trim();
+    try {
+      config.customLabels = strip_unsafe_keys(JSON.parse(source.startsWith('{') ? source : `{${source}}`));
+    } catch {
+      config.customLabels = undefined;
+    }
+  }
+  ingest_label_fields(config.customLabels);
+  for (const form of [config.ty, config.rsvp]) {
+    if (!form || typeof form !== 'object') continue;
+    label_field(form, 'headline');
+    label_field(form, 'button_label');
+    const { fields } = form as { fields?: unknown };
+    if (Array.isArray(fields)) for (const field of fields) label_field(field, 'label');
+  }
+}
+
+function label_parts(value: Label, mode: LabelMode = 'phrasing'): LabelPart[] {
+  const parts = typeof value === 'string' ? parse_label(value) : value;
+  if (mode === 'flow') return parts;
+  const project = (part: LabelPart, output: LabelPart[], nested = false): void => {
+    if (typeof part === 'string' || part.tag === 'br') {
+      output.push(part);
+    } else if (part.tag === 'ol' || part.tag === 'ul') {
+      if (mode === 'breaks' && output.length && part.children.length) output.push(' ');
+      part.children.forEach((item, index) => {
+        if (typeof item === 'string' || item.tag !== 'li') return;
+        if (index || (mode === 'phrasing' && nested && output.length)) output.push(mode === 'breaks' ? ' ' : { tag: 'br' });
+        for (const child of item.children) project(child, output, true);
+      });
+      if (mode === 'breaks' && part.children.length) output.push(' ');
+    } else if (mode === 'breaks') {
+      for (const child of part.children) project(child, output, nested);
+    } else {
+      const children: LabelPart[] = [];
+      for (const child of part.children) project(child, children, true);
+      output.push({ tag: part.tag, children });
+    }
+  };
+  const output: LabelPart[] = [];
+  for (const part of parts) project(part, output);
+  return output;
+}
+
+function label_text(value: Label): string {
   const text = (part: LabelPart): string => {
     if (typeof part === 'string') return part;
     if (part.tag === 'br') return ' ';
     const content = part.children.map(text).join('');
     return part.tag === 'li' || isList(part.tag) ? ` ${content} ` : content;
   };
-  return parse_label(value, true).map(text).join('').replace(/\s+/g, ' ').trim();
+  return label_parts(value, 'flow').map(text).join('').replace(/\s+/g, ' ').trim();
 }
 
 // String hosts (SSR and existing PRO templates) emit only fixed tags and escaped text.
-function label_html(value: string, flow = false): string {
+function label_html(value: Label, mode: LabelMode = 'phrasing'): string {
   const render = (part: LabelPart): string => {
     if (typeof part === 'string') return escape_html_text(part);
     if (part.tag === 'br') return '<br>';
@@ -135,7 +201,8 @@ function label_html(value: string, flow = false): string {
         return '<li>' + content + '</li>';
     }
   };
-  return parse_label(value, flow).map(render).join('');
+  return label_parts(value, mode).map(render).join('');
 }
 
-export { label_html, label_text, parse_label };
+export { ingest_config_labels, ingest_label_fields, label_field, label_html, label_parts, label_text };
+export type { Label, LabelMode };

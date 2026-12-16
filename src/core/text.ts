@@ -73,7 +73,7 @@ function secure_content(data: unknown, isJSON = true): unknown {
   if (isJSON) {
     const parsed = JSON.parse(JSON.stringify(data)) as unknown;
     strip_unsafe_keys(parsed);
-    // Descriptions, variables, and labels stay raw until destination-specific rendering.
+    // Keep source strings for descriptions, variables, and the label-specific ingestion policy.
     const clean = (value: unknown, preserve = false): unknown => {
       if (typeof value === 'string') return preserve ? value : strip_tags_except_breaks(value);
       if (Array.isArray(value)) {

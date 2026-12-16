@@ -24,7 +24,7 @@ import { rtlLanguages } from '../i18n/index';
 import { decorate_sizes } from '../core/sizes';
 import { officialAttributeName, legacyAttributeName, wcHostControlParams } from '../compat/attributes';
 import { assert_no_script, escape_html, escape_html_text, secure_url, strip_tags_except_breaks, strip_unsafe_keys } from '../core/text';
-import { label_html, label_text } from '../core/label';
+import { ingest_config_labels, ingest_label_fields, label_field, label_html, label_text } from '../core/label';
 import { fetch_with_context } from '../core/fetch';
 import { groupOverviewSkeletonCss } from '../core/group-overview-skeleton';
 import { tzlib_get_offset } from 'timezones-ical-library';
@@ -39,6 +39,9 @@ const atcbSsrLabels: { [key: string]: string } = {};
 
 // the RSVP button labels per language, injected alongside the default labels
 const atcbSsrRsvpLabels: { [key: string]: { title: string; expired: string; bookedout: string } } = {};
+
+ingest_label_fields(atcbSsrLabels);
+for (const pack of Object.values(atcbSsrRsvpLabels)) ingest_label_fields(pack);
 
 const KNOWN_STYLES = ['default', 'simple', '3d', 'flat', 'round', 'neumorphism', 'text', 'date'];
 const hostAttributeNames = new Map<string, string>([...wcParams, ...wcHostControlParams].map((param) => [param, officialAttributeName(param)]));
@@ -101,23 +104,6 @@ function skeletonSpan(width: string): string {
  */
 function truthyFlag(value: unknown): boolean {
   return value === true || value === 'true' || value === '1' || value === '';
-}
-
-/** Resolves a label override from either API-object or attribute-JSON input. */
-function customLabelFor(value: unknown, key: string): string | null {
-  let labels = value;
-  if (typeof labels === 'string') {
-    const trimmed = labels.trim();
-    if (trimmed === '') return null;
-    try {
-      labels = strip_unsafe_keys(JSON.parse(trimmed.startsWith('{') ? trimmed : `{${trimmed}}`));
-    } catch {
-      return null;
-    }
-  }
-  if (!labels || typeof labels !== 'object' || Array.isArray(labels) || !Object.prototype.hasOwnProperty.call(labels, key)) return null;
-  const label = (labels as { [key: string]: unknown })[`${key}`];
-  return typeof label === 'string' && label !== '' ? label : null;
 }
 
 function isAsciiDigits(value: string): boolean {
@@ -269,6 +255,8 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
   assert_no_script(rawConfig);
   // accept camelCase, kebab-case, and legacy spellings alike (the tag does, too)
   const config = normalizeConfig(rawConfig);
+  const rawCustomLabels = config.customLabels;
+  ingest_config_labels(config);
   // --- the few config bits the shell honors ---
   const buttonStyle = typeof config.buttonStyle === 'string' && KNOWN_STYLES.includes(config.buttonStyle) ? config.buttonStyle : 'default';
   const language = typeof config.language === 'string' && config.language ? config.language : 'en';
@@ -277,10 +265,9 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
   const rtl = rtlLanguages.includes(baseLanguage);
   const sizes = decorate_sizes(typeof config.size === 'string' || typeof config.size === 'number' ? String(config.size) : undefined);
   const lightMode = config.lightMode === 'dark' ? 'dark' : config.lightMode === 'bodyScheme' ? 'bodyScheme' : 'light';
-  const customLabel = customLabelFor(config.customLabels, 'label.addtocalendar');
-  const explicitLabel = typeof config.label === 'string' && config.label !== '';
-  const label = explicitLabel ? config.label! : customLabel || (localeKey ? atcbSsrLabels[`${localeKey}`] : undefined) || atcbSsrLabels[`${baseLanguage}`] || atcbSsrLabels['en'] || 'Add to Calendar';
-  const labelHtml = label_html(label);
+  const explicitLabel = label_field(config, 'label');
+  const label = explicitLabel ?? label_field(config.customLabels, 'label.addtocalendar') ?? label_field(atcbSsrLabels, localeKey ?? baseLanguage) ?? label_field(atcbSsrLabels, baseLanguage) ?? label_field(atcbSsrLabels, 'en') ?? 'Add to Calendar';
+  const labelHtml = label_html(label, explicitLabel ? 'breaks' : 'phrasing');
   const labelAria = label_text(label);
   const rsvpLabels = (localeKey ? atcbSsrRsvpLabels[`${localeKey}`] : undefined) || atcbSsrRsvpLabels[`${baseLanguage}`] || atcbSsrRsvpLabels['en'] || { title: 'RSVP', expired: 'Expired', bookedout: 'Booked out' };
   const inline = truthyFlag(config.inline);
@@ -320,7 +307,7 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
   for (const [key, value] of Object.entries(config)) {
     const name = hostAttributeNames.get(key);
     if (name === undefined) continue;
-    const serialized = serializeAttributeValue(value);
+    const serialized = serializeAttributeValue(key === 'customLabels' ? rawCustomLabels : value);
     if (serialized === null) continue;
     attributes.push(`${name}="${escape_html(serialized)}"`);
   }
@@ -351,7 +338,7 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
     if (hasRsvp) {
       const rsvp = config.rsvp as { expired?: unknown; bookedOut?: unknown };
       const state = truthyFlag(rsvp.expired) ? 'expired' : truthyFlag(rsvp.bookedOut) ? 'bookedout' : 'title';
-      const rsvpLabel = customLabelFor(config.customLabels, `label.rsvp.${state}`) ?? rsvpLabels[`${state}`];
+      const rsvpLabel = label_field(config.customLabels, `label.rsvp.${state}`) ?? label_field(rsvpLabels, state) ?? '';
       const icon = hideIconButton ? '' : `<div class="atcb-icon atcb-icon-rsvp" part="atcb-list-icon">${icons['rsvp']}</div>`;
       const text = hideTextLabelButton ? '' : `<span class="atcb-text" part="atcb-list-text">${label_html(rsvpLabel)}</span>`;
       const ariaAttributes = blockInteraction ? '' : ` aria-expanded="false" aria-label="${escape_html(label_text(rsvpLabel))}"`;
@@ -365,7 +352,7 @@ function generate_ssr_html_with_context(rawConfig: AddToCalendarButtonType & { [
         .map((option) => {
           const singletonId = identifier !== '' ? ` id="atcb-btn-${escape_html(identifier)}-${escape_html(option.key)}"` : '';
           const icon = hideIconList ? '' : `<div class="atcb-icon atcb-icon-${escape_html(option.key)}" part="atcb-button-icon">${icons[`${option.key}`]}</div>`;
-          const optionLabel = customLabelFor(config.customLabels, option.key) ?? option.labelOverride;
+          const optionLabel = label_field(config.customLabels, option.key) ?? option.labelOverride;
           const text = hideTextLabelButton ? '' : `<span class="atcb-text" part="atcb-list-text">${optionLabel ? label_html(optionLabel) : skeletonSpan('8ch')}</span>`;
           const ariaAttributes = blockInteraction ? '' : ` aria-expanded="false" aria-label="${escape_html(label_text(optionLabel || option.key))}"`;
           return `<div class="atcb-button-wrapper${rtl ? ' atcb-rtl' : ''}" part="atcb-button-wrapper" style="${sizeStyle}"><button type="button" class="atcb-button atcb-single${hideTextLabelButton ? ' atcb-no-text' : ''}" part="atcb-button"${singletonId}${blockedButtonAttributes}${ariaAttributes}>${icon}${text}</button></div>`;

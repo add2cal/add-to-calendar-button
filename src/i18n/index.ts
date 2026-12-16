@@ -1,4 +1,5 @@
-import { label_html, label_text } from '../core/label';
+import { ingest_label_fields, label_field, label_html, label_text } from '../core/label';
+import type { Label } from '../core/label';
 import { resolve_script_base } from '../core/script-base';
 import { resolve_style_source } from '../core/style-source';
 import { atcbVersion } from '../core/globals';
@@ -88,6 +89,7 @@ const i18nStrings: I18nStrings = (() => {
   if (registeredLocaleRegistry && typeof registeredLocaleRegistry === 'object') {
     Object.assign(registry, registeredLocaleRegistry);
   }
+  for (const pack of Object.values(registry)) ingest_label_fields(pack);
   // eslint-disable-next-line security/detect-object-injection -- Symbol key is package-owned and constant
   atcbLocaleRegistryHost[atcbLocaleRegistryKey] = registry;
   return registry;
@@ -150,7 +152,9 @@ function flatten_translations(strings: NestedTranslations, prefix: string = ''):
  * locale modules and custom setups.
  */
 function register_locale(language: string, strings: NestedTranslations | { [key: string]: string }): void {
-  i18nStrings[`${language}`] = { ...calendarNames, ...flatten_translations(strings as NestedTranslations) };
+  const pack = { ...calendarNames, ...flatten_translations(strings as NestedTranslations) };
+  ingest_label_fields(pack);
+  i18nStrings[`${language}`] = pack;
 }
 
 function locale_base_url(data: ATCBConfig): string {
@@ -204,36 +208,34 @@ async function ensure_locale(data: ATCBConfig): Promise<void> {
   await pendingLocaleLoads.get(language);
 }
 
-function translate(identifier: string, language?: string): string {
-  // set default language
-  if (!language) {
-    language = 'en';
-  }
+function translation_pack(identifier: string, language = 'en'): I18nStrings[string] | undefined {
   const pack = i18nStrings[`${language}`];
-  // return string, if available
-  if (pack && pack[`${identifier}`]) {
-    return pack[`${identifier}`]!;
+  if (pack && Object.prototype.hasOwnProperty.call(pack, identifier) && typeof pack[`${identifier}`] === 'string' && pack[`${identifier}`] !== '') {
+    return pack;
   }
   // regional locales (like en_GB) fall back to their base language
   if (language.length > 2) {
-    return translate(identifier, language.substring(0, 2));
+    return translation_pack(identifier, language.substring(0, 2));
   }
   // try English as fallback, if not already used before
   if (language !== 'en') {
-    return translate(identifier, 'en');
+    return translation_pack(identifier, 'en');
   }
-  // if nothing found, return the original identifier
-  return identifier;
+  return undefined;
+}
+
+function translate(identifier: string, language?: string): string {
+  return translation_pack(identifier, language || 'en')?.[`${identifier}`] ?? identifier;
 }
 
 // hook, which can be used to override all potential "hard" strings by setting the key as option key and the intended string as value
-function translate_hook(identifier: string, data: ATCBConfig): string {
-  const customLabel = data.customLabels?.[`${identifier}`];
-  return typeof customLabel === 'string' && customLabel !== '' ? customLabel : translate(identifier, (data.translationLocale as string) || data.language);
+function translate_hook(identifier: string, data: ATCBConfig, suffix = ''): Label {
+  const parts = label_field(data.customLabels, identifier) ?? label_field(translation_pack(identifier, data.translationLocale || data.language), identifier) ?? [identifier];
+  return suffix ? [...parts, suffix] : parts;
 }
 
 function translate_html(identifier: string, data: ATCBConfig, flow = false): string {
-  return label_html(translate_hook(identifier, data), flow);
+  return label_html(translate_hook(identifier, data), flow ? 'flow' : 'phrasing');
 }
 
 function translate_text(identifier: string, data: ATCBConfig): string {

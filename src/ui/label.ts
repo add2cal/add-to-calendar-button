@@ -1,8 +1,9 @@
-import { parse_label } from '../core/label';
+import { label_parts } from '../core/label';
+import type { Label, LabelMode } from '../core/label';
 
 // A fresh fragment works for both imperative DOM and Lit child bindings.
-function label_node(value: string, flow = false): DocumentFragment {
-  const append = (parent: Element | DocumentFragment, parts: ReturnType<typeof parse_label>) => {
+function label_node(value: Label, mode: LabelMode = 'phrasing'): DocumentFragment {
+  const append = (parent: Element | DocumentFragment, parts: ReturnType<typeof label_parts>) => {
     for (const part of parts) {
       if (typeof part === 'string') {
         parent.append(part);
@@ -14,7 +15,7 @@ function label_node(value: string, flow = false): DocumentFragment {
     }
   };
   const fragment = document.createDocumentFragment();
-  append(fragment, parse_label(value, flow));
+  append(fragment, label_parts(value, mode));
   return fragment;
 }
 

@@ -2,6 +2,7 @@ import { isBrowser, wcBooleanParams } from './globals';
 import { decorate_data_options } from './decorate-options';
 import { decorate_data_dates } from './decorate-dates';
 import { decorate_sizes } from './sizes';
+import { ingest_config_labels } from './label';
 import { availableLanguages, rtlLanguages } from '../i18n/index';
 import { check_bookings } from '../ui/pro';
 import type { ATCBConfig, ATCBInputConfig, ATCBDateEntry } from '../types';
@@ -11,6 +12,7 @@ export { decorate_data_dates } from './decorate-dates';
 // CLEAN DATA BEFORE FURTHER VALIDATION (CONSIDERING SPECIAL RULES AND SCHEMES)
 async function decorate_data(data: ATCBConfig | ATCBInputConfig): Promise<ATCBConfig> {
   let cfg = data as ATCBConfig;
+  ingest_config_labels(cfg);
   cfg = decorate_data_boolean(cfg);
   cfg = decorate_data_defaults(cfg);
   cfg = decorate_data_options(cfg);
