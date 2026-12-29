@@ -69,7 +69,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: macos-latest
             reader: voiceover
             browser: webkit
           - os: windows-2025
