@@ -2,10 +2,18 @@ import { screenReaderTest as test } from '@guidepup/playwright';
 import { expect } from '@playwright/test';
 import { attachSpeech, checkpointSpeech, closeWithEscape, expectSpeech, mount, openList, readTo, tabTo, triggerName } from './helpers';
 
+const platform = (globalThis as typeof globalThis & { process: { platform: string } }).process.platform;
+const isVoiceOver = platform === 'darwin';
+
 // VoiceOver's full capture waits for speech to stabilize after every command,
 // which makes the suite several times slower. NVDA needs full capture because
 // form-control labels can arrive after its initial "form landmark" utterance.
-test.use({ screenReaderStartOptions: { capture: process.platform === 'darwin' ? 'initial' : true } });
+test.use({ screenReaderStartOptions: { capture: isVoiceOver ? 'initial' : true } });
+
+// Form submission below asserts focus and validity, not spoken output. Avoid
+// VoiceOver's full speech wait for these activations; leave NVDA unchanged.
+const validationActivationOptions = { capture: !isVoiceOver };
+
 test.afterEach(async ({ screenReader }, testInfo) => {
   await attachSpeech(screenReader, testInfo);
 });
@@ -102,7 +110,7 @@ test('SR-07: CTA form announces its content, required fields, checkbox, and vali
   await expect(checkbox).toBeChecked();
   await expectSpeech(screenReader, /\bchecked\b/i);
   await readTo(screenReader, /Send reminder.*button|button.*Send reminder/i, /Before calendar|After calendar/i);
-  await screenReader.act({ capture: true });
+  await screenReader.act(validationActivationOptions);
   await expect(email).toBeFocused();
   await expect.poll(() => email.evaluate((element) => (element as HTMLInputElement).validity.valid)).toBe(false);
   await screenReader.type('reader@example.com', { capture: false });
@@ -143,7 +151,7 @@ for (const [index, inline] of [
     const submit = page.getByRole('button', { name: 'Submit', exact: true });
     if (inline) await tabTo(screenReader, submit, /Submit/i, false, true);
     else await readTo(screenReader, /Submit.*button|button.*Submit/i, /Before calendar|After calendar/i);
-    await screenReader.act({ capture: true });
+    await screenReader.act(validationActivationOptions);
     await expect(name).toBeFocused();
     await expect.poll(() => name.evaluate((element) => (element as HTMLInputElement).validity.valid)).toBe(false);
     await screenReader.type('Screen Reader', { capture: false });
