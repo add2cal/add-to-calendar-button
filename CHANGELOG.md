@@ -1,5 +1,10 @@
 # ⚡ Changelog (without patches)
 
+## Unreleased
+
+- Fix the inclusive span of recurring all-day events in generated ICS files.
+- Add `icsRdate` (`ics-rdate`) for extra occurrences in locally generated Apple/iCal files.
+
 ## Version 3
 
 - v3.7 : Rendered buttons to survive any DOM move
