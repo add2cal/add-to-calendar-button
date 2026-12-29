@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 
 const bundled = await build({
   stdin: {
-    contents: "export { decorate_data } from './src/core/decorate.ts'; export { validate } from './src/core/validate.ts'; export { generate_ical, determine_ical_filename } from './src/generators/ical.ts';",
+    contents: "export { decorate_data } from './src/core/decorate.ts'; export { validate } from './src/core/validate.ts'; export { generate_ical, determine_ical_filename } from './src/generators/ical.ts'; export { atcb_action } from './src/action/index.ts';",
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -12,7 +12,7 @@ const bundled = await build({
   format: 'esm',
   write: false,
 });
-const { decorate_data, validate, generate_ical, determine_ical_filename } = await import('data:text/javascript,' + encodeURIComponent(bundled.outputFiles[0].text));
+const { decorate_data, validate, generate_ical, determine_ical_filename, atcb_action } = await import('data:text/javascript,' + encodeURIComponent(bundled.outputFiles[0].text));
 
 async function calendar(extra = {}) {
   const data = await decorate_data({ name: 'Weekly sync', startDate: '2030-05-20', startTime: '10:15', endTime: '11:00', timeZone: 'Etc/GMT+5', options: ['ical'], recurrence: 'RRULE:FREQ=WEEKLY;COUNT=3', icsExdate: '2030-05-27', ...extra });
@@ -150,6 +150,25 @@ test('simplified ICS rules with makeup dates reject impossible UNTIL dates and t
       await assert.rejects(calendar({ ...config, recurrence_until: until }), /recurrence-until must be a valid UTC date and time/);
     });
   }
+});
+
+test('simplified ICS rules with makeup dates require positive decimal counts and intervals', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-11-08T12:00:00Z') });
+  const config = { name: 'Weekly sync', options: ['iCal'], sink: true, startDate: '2027-11-04', endDate: '2027-11-06', timeZone: 'America/New_York', icsRdate: '2027-11-13', recurrence: 'weekly' };
+  for (const [label, extra, error] of [
+    ['exponent COUNT', { recurrence_count: '2e1' }, /recurrence-count must be a positive decimal integer/],
+    ['exponent COUNT with UNTIL', { recurrence_count: '2e1', recurrence_until: '2027-11-18' }, /recurrence-count must be a positive decimal integer/],
+    ['exponent INTERVAL', { recurrence_interval: '2e1' }, /recurrence-interval must be a positive decimal integer/],
+    ['out-of-range COUNT', { recurrence_count: 2147483648 }, /recurrence-count must be a positive decimal integer/],
+  ]) {
+    await t.test(label, async () => {
+      await assert.rejects(atcb_action({ ...config, ...extra }), error);
+    });
+  }
+  const rule = async (extra) => (await atcb_action({ ...config, ...extra })).split('\r\n').find((line) => line.startsWith('RRULE:'));
+  assert.equal(await rule({ recurrence_count: '2', recurrence_interval: '2' }), 'RRULE:FREQ=WEEKLY;WKST=MO;INTERVAL=2;COUNT=2');
+  assert.equal(await rule({ recurrence_count: '20', recurrence_until: '2027-11-18' }), 'RRULE:FREQ=WEEKLY;WKST=MO;INTERVAL=1;UNTIL=20271118');
+  assert.equal(await rule({ icsRdate: undefined, recurrence_count: '2e1' }), undefined);
 });
 
 test('very long ICS rules with makeup dates do not guess which of two limits wins', async (t) => {

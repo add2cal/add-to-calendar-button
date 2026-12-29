@@ -7,6 +7,15 @@ import type { ATCBConfig, ATCBDateEntry } from '../types';
 // or the behavior of other calendar link generators.
 const originalIcsSeries = new WeakMap<ATCBConfig, { rule: string; date: Pick<ATCBDateEntry, 'startDate' | 'endDate' | 'startTime' | 'endTime' | 'timeZone'> }>();
 
+function parseIcsRuleInteger(value: number | string, field: 'count' | 'interval'): number {
+  const parsed = Number(value);
+  // RFC 5545 INTEGER is signed 32-bit; these rule parts must be positive.
+  if ((typeof value !== 'number' && (typeof value !== 'string' || /\D/.test(value))) || !Number.isInteger(parsed) || parsed < 1 || parsed > 2147483647) {
+    throw new Error(`recurrence-${field} must be a positive decimal integer (maximum 2147483647)`);
+  }
+  return parsed;
+}
+
 // format RRULE
 function decorate_data_rrule(data: ATCBConfig): ATCBConfig {
   // remove spaces and force upper case
@@ -25,6 +34,16 @@ function decorate_data_rrule(data: ATCBConfig): ATCBConfig {
   } else {
     // otherwise, we create an RRULE from the easy rules
     data.recurrence_simplified = true;
+    // RDATE preserves this rule before the usual next-occurrence rewrite.
+    const retainOriginal = ics_option_list(data.icsRdate).length > 0;
+    if (retainOriginal) {
+      if (data.recurrence_interval !== undefined && data.recurrence_interval !== '') {
+        data.recurrence_interval = parseIcsRuleInteger(data.recurrence_interval, 'interval');
+      }
+      if (data.recurrence_count !== undefined && data.recurrence_count !== '') {
+        data.recurrence_count = parseIcsRuleInteger(data.recurrence_count, 'count');
+      }
+    }
     // set interval if not given
     if (!data.recurrence_interval || data.recurrence_interval === '') {
       data.recurrence_interval = 1;
@@ -44,7 +63,7 @@ function decorate_data_rrule(data: ATCBConfig): ATCBConfig {
         data.recurrence_until += 'T235959Z';
       }
       // Check the bound before rebasing can normalize or discard it. Generated ICS with RDATE retains it.
-      if (ics_option_list(data.icsRdate).length > 0) {
+      if (retainOriginal) {
         const until = data.recurrence_until;
         const calendarDate = `${until.slice(0, 4)}-${until.slice(4, 6)}-${until.slice(6, 8)}`;
         if (!/^\d{8}T(?:[01]\d|2[0-3])[0-5]\d[0-5]\dZ$/.test(until) || !is_ics_calendar_date(calendarDate)) {

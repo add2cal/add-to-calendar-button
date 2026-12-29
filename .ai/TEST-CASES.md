@@ -96,6 +96,8 @@ Node security cases in `test/ssr-node/field-text.test.mjs` and
 
 Generated ICS cases in `test/ssr-node/ical-generation.test.mjs` include rejection of
 impossible simplified UNTIL dates and times when the original rule is retained for RDATE.
+Public iCal sink cases also cover invalid COUNT and INTERVAL inputs, valid decimal bounds,
+and the unchanged no-RDATE path.
 
 Description preservation cases also run in the default suite:
 
