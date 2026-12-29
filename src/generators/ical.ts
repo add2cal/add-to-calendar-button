@@ -1,6 +1,8 @@
 import { tzlib_get_ical_block } from 'timezones-ical-library';
 import { atcbVersion, isIOS, isAndroid, isSafari, isWebView, isProblematicWebView, defaultTarget } from '../core/globals';
-import { generate_time, format_datetime } from '../core/dates';
+import { generate_time, format_datetime, formatOriginalIcsRule, translate_via_time_zone } from '../core/dates';
+import { originalIcsSeries } from '../core/decorate-recurrence';
+import { ics_option_list, is_ics_calendar_date } from '../core/pure-util';
 import { escape_html, secure_url, rewrite_ical_text, format_ical_lines } from '../core/text';
 import { save_file, copy_to_clipboard } from '../core/util';
 import { resultChannel } from '../core/globals';
@@ -17,16 +19,6 @@ type ATCBIcsAction = {
 };
 
 // FUNCTION TO OPEN THE URL
-// normalize a list-ish ics option value (array or comma-separated string)
-function ics_option_list(value: string[] | string | undefined): string[] {
-  if (!value) return [];
-  // attribute parsing may deliver arrays whose items still carry commas - flatten those too
-  return (Array.isArray(value) ? value : [String(value)])
-    .flatMap((item) => String(item).split(','))
-    .map((item) => item.trim())
-    .filter((item) => item !== '');
-}
-
 function open_cal_url(data: ATCBConfig, type: string, url = '', subscribe = false, subEvent: 'all' | number | string | null = null, target = ''): void {
   if (target === '') {
     target = defaultTarget;
@@ -157,8 +149,12 @@ function generate_ical(host: ShadowRoot | null, data: ATCBConfig, type: string, 
     }
     return data.dates!.length - 1;
   })();
+  const originalSeries = originalIcsSeries.get(data);
+  const recurrence = originalSeries?.rule || data.recurrence;
   for (let i = loopStart; i <= loopEnd; i++) {
-    const formattedDate = generate_time(data.dates![`${i}`]!, 'clean', 'ical');
+    const entry = data.dates![`${i}`]!;
+    const date = i === 0 && originalSeries ? originalSeries.date : entry;
+    const formattedDate = generate_time(date, 'clean', 'ical');
     // get the timezone addon string for dates and include time zone information, if set and if not allday (not necessary in that case)
     const timeAddon = (function () {
       if (formattedDate.allday) {
@@ -166,8 +162,8 @@ function generate_ical(host: ShadowRoot | null, data: ATCBConfig, type: string, 
       }
       // UTC values must not carry TZID (RFC 5545 section 3.3.5).
       if (formattedDate.start.endsWith('Z')) return '';
-      if (data.dates![`${i}`]!.timeZone && data.dates![`${i}`]!.timeZone !== '') {
-        const timeZone = data.dates![`${i}`]!.timeZone as string;
+      if (date.timeZone) {
+        const timeZone = date.timeZone;
         const timeZoneBlock = tzlib_get_ical_block(timeZone);
         if (!usedTimeZones.includes(timeZone)) {
           ics_lines.push(timeZoneBlock[0]!);
@@ -206,8 +202,8 @@ function generate_ical(host: ShadowRoot | null, data: ATCBConfig, type: string, 
         ics_lines.push('ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN=' + rewrite_ical_text(attendeeParts[0]!, true) + ';X-NUM-GUESTS=0:mailto:' + attendeeParts[0]);
       }
     }
-    if (data.recurrence && data.recurrence !== '') {
-      ics_lines.push(data.recurrence);
+    if (recurrence) {
+      ics_lines.push(originalSeries && data.recurrence_simplified ? formatOriginalIcsRule(recurrence, date, formattedDate.allday) : recurrence);
     }
     if (data.dates![`${i}`]!.availability && data.dates![`${i}`]!.availability !== '') {
       const transpVal = (function () {
@@ -225,7 +221,6 @@ function generate_ical(host: ShadowRoot | null, data: ATCBConfig, type: string, 
     ics_lines.push('LAST-MODIFIED:' + data.dates![`${i}`]!.icsUpdated);
     // ics-only extra options (these shape the generated file only - other calendar
     // types ignore them by design, since their generators never read these keys)
-    const entry = data.dates![`${i}`]!;
     if (entry.icsUrl && entry.icsUrl !== '') {
       ics_lines.push('URL:' + entry.icsUrl);
     }
@@ -253,19 +248,35 @@ function generate_ical(host: ShadowRoot | null, data: ATCBConfig, type: string, 
     for (const attachUrl of ics_option_list(entry.icsAttach)) {
       ics_lines.push('ATTACH:' + attachUrl);
     }
-    // exdate pairs with recurrence (single-date configs only) and mirrors the
-    // DTSTART form: same value type, same time zone reference, same wall-clock time
-    if (i === 0 && data.recurrence && data.recurrence !== '') {
+    // Both lists use the value type and time zone of the emitted DTSTART.
+    if (i === 0 && recurrence) {
+      const source = originalSeries?.source;
+      const occurrenceValue = (day: string, time = date.startTime) => {
+        if (formattedDate.allday) return day.replace(/-/g, '');
+        return generate_time({ ...date, startDate: day, startTime: time, endDate: day }, 'clean', 'ical').start;
+      };
       const exdates = ics_option_list(data.icsExdate);
       if (exdates.length > 0) {
-        const exdateValues = exdates.map((exdate) => {
-          const datePart = exdate.replace(/-/g, '');
-          if (formattedDate.allday) {
-            return datePart;
-          }
-          return generate_time({ ...entry, startDate: exdate, endDate: exdate }, 'clean', 'ical').start;
+        // EXDATE must match the RRULE's wall clock, including any day shift of DTSTART.
+        const shift = source ? Date.parse(date.startDate!) - Date.parse(source.date) : 0;
+        const excluded = exdates.map((day) => occurrenceValue(shift ? new Date(Date.parse(day) + shift).toISOString().slice(0, 10) : day));
+        ics_lines.push('EXDATE' + timeAddon + ':' + excluded.join(','));
+      }
+      const rdates = data.dates!.length === 1 ? ics_option_list(data.icsRdate).filter((day) => !source || !exdates.includes(day)) : [];
+      if (rdates.length > 0) {
+        if (!rdates.every(is_ics_calendar_date)) throw new Error('icsRdate entries need to be valid YYYY-MM-DD dates');
+        const additions = rdates.map((day) => {
+          if (!source) return occurrenceValue(day);
+          // RDATE is an independent start. Its offset can differ from DTSTART across DST.
+          const [localDate, localTime] = translate_via_time_zone(day, source.time, source.zone, date.timeZone!);
+          return occurrenceValue(localDate!, localTime);
         });
-        ics_lines.push('EXDATE' + (timeAddon || '') + ':' + exdateValues.join(','));
+        const values = [...new Set(additions)];
+        // A UTC offset can move a boundary date outside the representable year range.
+        const pattern = formattedDate.allday ? /^(?!0000)\d{8}$/ : /^(?!0000)\d{8}T\d{6}Z?$/;
+        if (values.some((value) => !pattern.test(value))) throw new Error('icsRdate is outside the supported calendar date range');
+        // RFC 5545 unions RDATE with RRULE (ignoring duplicates), then applies EXDATE.
+        ics_lines.push('RDATE' + timeAddon + ':' + values.join(','));
       }
     }
     if (entry.icsReminder !== undefined && String(entry.icsReminder) !== '') {

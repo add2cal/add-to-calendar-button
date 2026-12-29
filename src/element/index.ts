@@ -692,7 +692,9 @@ function read_attributes(el: ATCBHostElement, params: (keyof ATCBInputConfig)[] 
           val = arrVal.split('","');
         }
       } else if ((wcNumberParams as (keyof ATCBInputConfig)[]).includes(attr)) {
-        val = parseInt(inputVal);
+        // Retained ICS rules validate the entire decimal string after local and PRO data are combined.
+        const recurrenceLimit = attr === 'recurrence_count' || attr === 'recurrence_interval';
+        val = recurrenceLimit && (hasConfigAttribute(el, 'icsRdate') || hasConfigAttribute(el, 'proKey')) ? inputVal : parseInt(inputVal);
       } else {
         val = inputVal;
       }

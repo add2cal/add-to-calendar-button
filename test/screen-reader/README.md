@@ -57,7 +57,12 @@ deliberately rejects partial runs, skips, and missing cases. Never override it i
 
 ## Assertions and diagnostics
 
-- One worker, no retries, bounded navigation, and an overall timeout.
+- One worker, no scenario retries, bounded navigation, and an overall timeout.
+- VoiceOver starts once per worker. Each scenario gets a new page and clears the speech
+  and item logs. If Guidepup reports an `osascript` launch timeout, setup waits five
+  seconds and tries once more. Other errors and repeated timeouts fail the run.
+  The fixture uses the pinned Guidepup Playwright adapter's WebKit navigation helper.
+  Check those imports when upgrading the adapter. NVDA starts fresh for each scenario.
 - Expected count: **9 per platform**, **18 across both CI reader jobs**.
 - Speech checkpoints isolate each assertion without erasing earlier diagnostics.
 - Tests use Tab/Shift+Tab, activation, Escape, and the screen-reader reading cursor.

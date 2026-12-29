@@ -13,17 +13,7 @@ function decorate_data_dates(data: ATCBConfig | ATCBInputConfig): ATCBConfig {
     data.dates = [{ name: data.name }];
   }
   let cfg = data as ATCBConfig;
-  // recurring event adjustments need cleaned dates first; clean the first date once before recurrence shifting
-  if (cfg.recurrence && cfg.recurrence !== '') {
-    cfg = decorate_data_rrule(cfg);
-    cfg = move_root_values_into_dates(cfg, 0);
-    cfg = dates_cleanup(cfg, 0);
-    cfg = decorate_data_recurring_events(cfg);
-  }
-  // we copy recurrence from root, but just for easier access and only for the first array element. Multi-date events cannot be recurrent
-  if (cfg.recurrence && cfg.recurrence !== '') {
-    cfg.dates![0]!.recurrence = cfg.recurrence;
-  }
+  if (cfg.recurrence) cfg = decorate_data_rrule(cfg);
   // process each date entry and decorate it
   for (let i = 0; i < cfg.dates!.length; i++) {
     cfg = move_root_values_into_dates(cfg, i);
@@ -106,13 +96,17 @@ function move_root_values_into_dates(data: ATCBConfig, i: number): ATCBConfig {
 // cleanup different date-time formats
 function dates_cleanup(data: ATCBConfig, i: number): ATCBConfig {
   const dateEntry = data.dates![`${i}`]!;
-  const cleanedUpDates = date_cleanup(dateEntry);
-  dateEntry.startDate = cleanedUpDates.startDate;
-  dateEntry.endDate = cleanedUpDates.endDate;
-  dateEntry.startTime = cleanedUpDates.startTime;
-  dateEntry.endTime = cleanedUpDates.endTime;
-  dateEntry.timeZoneDisplay = cleanedUpDates.timeZone;
-  dateEntry.timeZone = map_special_time_zones(cleanedUpDates.timeZone!);
+  if (i === 0 && data.recurrence) {
+    // Normalize once. Reapplying root fields after rebasing would convert visitor times twice.
+    normalize_date_values(dateEntry);
+    const { startDate, startTime, timeZone, useUserTZ } = dateEntry;
+    const source = useUserTZ && startDate && startTime && timeZone && timeZone !== 'currentBrowser' ? { date: startDate, time: startTime, zone: timeZone } : undefined;
+    apply_date_time_zone(dateEntry);
+    decorate_data_recurring_events(data, source);
+    if (data.recurrence) dateEntry.recurrence = data.recurrence;
+  } else {
+    date_cleanup(dateEntry);
+  }
   // calculating more special meta information
   dateEntry.timestamp = date_specials_calculation('timestamp', dateEntry.startDate, dateEntry.startTime, dateEntry.timeZone);
   dateEntry.overdue = date_specials_calculation('overdue', dateEntry.endDate, dateEntry.endTime, dateEntry.timeZone) as boolean;
@@ -202,6 +196,10 @@ function replace_placeholder(text: string | undefined, key: string, value: unkno
 
 // CALCULATE AND CLEAN UP THE ACTUAL DATES
 function date_cleanup(dateTimeData: ATCBDateEntry): ATCBDateEntry {
+  return apply_date_time_zone(normalize_date_values(dateTimeData));
+}
+
+function normalize_date_values(dateTimeData: ATCBDateEntry): ATCBDateEntry {
   // Utility function to validate date format
   function isValidDateFormat(dateStr: unknown): boolean {
     return /^\d\d\d\d-\d\d-\d\d(?:T\d\d:\d\d)?(?::\d\d)?(?:.\d\d\d)?Z?(?:\+(?:\d|\d\d|\d\d\d|\d\d\d\d))?$/i.test(dateStr as string);
@@ -259,6 +257,10 @@ function date_cleanup(dateTimeData: ATCBDateEntry): ATCBDateEntry {
       }
     }
   }
+  return dateTimeData;
+}
+
+function apply_date_time_zone(dateTimeData: ATCBDateEntry): ATCBDateEntry {
   // update time zone, if special case set to go for the user's browser
   if (dateTimeData.timeZone === 'currentBrowser' || dateTimeData.useUserTZ) {
     let browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'GMT';
@@ -279,6 +281,8 @@ function date_cleanup(dateTimeData: ATCBDateEntry): ATCBDateEntry {
     // in both cases, the time zone is set to the user's time zone
     dateTimeData.timeZone = browserTimezone;
   }
+  dateTimeData.timeZoneDisplay = dateTimeData.timeZone;
+  dateTimeData.timeZone = map_special_time_zones(dateTimeData.timeZone!);
   return dateTimeData;
 }
 

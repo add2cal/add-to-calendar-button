@@ -17,6 +17,11 @@ fail the screen-reader reporter. These counts are additional to the browser tier
 - SR-08: modal RSVP announces fields and client validation
 - SR-09: inline RSVP announces fields and client validation
 
+Seven Node checks run before the real reader scenarios. Three in `read-to.test.mjs`
+cover speech arriving during the initial read, bounded navigation, and forbidden
+background speech. Four in `voiceover-session.test.mjs` cover recovery after a launch
+timeout, repeated timeouts, other setup failures, and cleanup after a scenario failure.
+
 Complete list of all test cases across the three tiers. See `.ai/TEST-STRATEGY.md` for
 the strategy, helpers, and conventions behind them.
 
@@ -93,6 +98,13 @@ Node security cases in `test/ssr-node/field-text.test.mjs` and
 - ICAL-SEC-11: configured HTTPS URLs percent encode literal delimiters without escaping query syntax
 - ICAL-SEC-12: proxy paths encode components and share navigation and resolved output
 - ICAL-SEC-13: proxy authority rejects URL syntax rather than changing the destination
+
+Generated ICS cases in `test/ssr-node/ical-generation.test.mjs` include rejection of
+impossible simplified UNTIL dates and times when the original rule is retained for RDATE.
+Public iCal sink cases also cover invalid COUNT and INTERVAL inputs, valid decimal bounds,
+and the unchanged no-RDATE validation path. They check biweekly limits with different
+week starts, a single remaining count in Google and ICS output, and visitor time-zone
+conversion of extra dates and exclusions across midnight and DST.
 
 Description preservation cases also run in the default suite:
 
@@ -636,9 +648,9 @@ Runner launches Chrome with --js-flags=--expose-gc so the heap assertion can for
 
 ## Group ICSX - Extended ics options (test/wc-tests/r-ICSX-ics-extended.test.js)
 
-The ics* options shape ONLY the generated ics file (Apple/iCal); all except icsExdate work per date
-entry (root overrides entries, like the other date fields). icsExdate is root-only (pairs with
-recurrence, which implies a single date entry).
+The ics* options shape the generated ICS file (Apple/iCal). Both icsExdate and icsRdate
+belong at the root of a recurring event with a single date entry. The other options also
+work per date entry, with root values taking precedence.
 
 - ICSX-01: the per-event properties emit correctly formatted ics lines (URL, CATEGORIES, CLASS uppercased, PRIORITY, GEO, ATTACH list)
 - ICSX-02: icsReminder renders a display alarm (minutes number converted to -PTnM, ISO duration passthrough, description = event name)
@@ -648,6 +660,8 @@ recurrence, which implies a single date entry).
 - ICSX-06: invalid values fail validation loudly (class enum, priority range, geo format + range, reminder format, url schemes, exdate prerequisites + format)
 - ICSX-07: guardrail - other calendar types ignore the options completely (google url byte-identical, option list untouched)
 - ICSX-08: without the options, none of the new properties appear (output stability)
+- ICSX-09: ics-rdate accepts lists and JSON arrays, takes precedence over the alias and preserves the series
+- ICSX-10: ics-rdate rejects truncated recurrence counts and intervals in HTML
 
 - M-33: modal option list stays content-sized (regression: .atcb-modal min-width:auto must beat .atcb-list min-width:100% after the split-css assembly)
 - M-34: list-modal to follow-up modal reuses the same bg overlay node (no destroy/recreate); outgoing options list is dropped after the new modal builds

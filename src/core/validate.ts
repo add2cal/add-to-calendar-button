@@ -2,6 +2,8 @@ import { tzlib_get_timezones } from 'timezones-ical-library';
 import { options } from './globals';
 import { assert_no_script, secure_url } from './text';
 import { validEmail, generate_uuid } from './util';
+import { originalIcsSeries } from './decorate-recurrence';
+import { ics_option_list, is_ics_calendar_date } from './pure-util';
 import type { ATCBConfig, ATCBInputConfig, ATCBDateEntry } from '../types';
 
 // CHECK FOR REQUIRED FIELDS
@@ -321,18 +323,9 @@ async function validate_datetime(data: ATCBConfig, msgPrefix: string, i: number,
   return true;
 }
 
-// validate RRULE
 // validate the ics-only extra options (they only shape the generated ics file, but
 // invalid values still fail loudly so misconfigurations do not ship silently)
 async function validate_ics_extras(data: ATCBConfig, msgPrefix: string): Promise<boolean> {
-  const toList = (value: string[] | string | undefined): string[] => {
-    if (!value) return [];
-    // attribute parsing may deliver arrays whose items still carry commas - flatten those too
-    return (Array.isArray(value) ? value : [String(value)])
-      .flatMap((item) => String(item).split(','))
-      .map((item) => item.trim())
-      .filter((item) => item !== '');
-  };
   const isHttpUrl = (value: string): boolean => secure_url(value, false) && /^https?:\/\//i.test(value);
   for (let i = 0; i < data.dates!.length; i++) {
     const entry = data.dates![`${i}`]!;
@@ -365,17 +358,29 @@ async function validate_ics_extras(data: ATCBConfig, msgPrefix: string): Promise
     if (entry.icsUrl && !isHttpUrl(String(entry.icsUrl))) {
       throw new Error(msgPrefix + ' failed: icsUrl is no valid http(s) url' + suffix);
     }
-    for (const attachUrl of toList(entry.icsAttach)) {
+    for (const attachUrl of ics_option_list(entry.icsAttach)) {
       if (!isHttpUrl(attachUrl)) {
         throw new Error(msgPrefix + ' failed: icsAttach entries need to be valid http(s) urls' + suffix);
       }
     }
+    if (entry.icsRdate !== undefined) {
+      throw new Error(msgPrefix + ' failed: icsRdate must be set at the top level' + suffix);
+    }
   }
-  // exdate is a root-level option by design: it pairs with recurrence, which only
-  // exists on single-date configurations
-  const exdates = toList(data.icsExdate);
+  const recurrence = originalIcsSeries.get(data)?.rule || data.recurrence;
+  const rdates = ics_option_list(data.icsRdate);
+  if (rdates.length > 0) {
+    if (!recurrence || data.dates!.length !== 1) {
+      throw new Error(msgPrefix + ' failed: icsRdate requires a recurring event with a single date entry');
+    }
+    if (!rdates.every(is_ics_calendar_date)) {
+      throw new Error(msgPrefix + ' failed: icsRdate entries need to be valid YYYY-MM-DD dates');
+    }
+  }
+  // EXDATE is also a root-level option that pairs with the rule.
+  const exdates = ics_option_list(data.icsExdate);
   if (exdates.length > 0) {
-    if (!data.recurrence || data.recurrence === '') {
+    if (!recurrence) {
       throw new Error(msgPrefix + ' failed: icsExdate requires a recurrence to exclude dates from');
     }
     for (const exdate of exdates) {
@@ -388,12 +393,13 @@ async function validate_ics_extras(data: ATCBConfig, msgPrefix: string): Promise
 }
 
 async function validate_rrule(data: ATCBConfig, msgPrefix: string): Promise<boolean> {
+  const recurrence = originalIcsSeries.get(data)?.rule || data.recurrence;
   // check for multi-date (which is not allowed)
-  if (data.recurrence && data.recurrence !== '' && data.dates!.length > 1) {
+  if (recurrence && data.dates!.length > 1) {
     throw new Error(msgPrefix + ' failed: RRULE and multi-date set at the same time');
   }
   // validate any given RRULE
-  if (data.recurrence && data.recurrence !== '' && !/^RRULE:[\w=;,:+\-/\\]+$/i.test(data.recurrence)) {
+  if (recurrence && !/^RRULE:[\w=;,:+\-/\\]+$/i.test(recurrence)) {
     throw new Error(msgPrefix + ' failed: RRULE data misspelled');
   }
   return true;

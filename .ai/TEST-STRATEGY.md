@@ -18,19 +18,21 @@ Three tiers share one helper/fixture layer. Only the smallest runs by default.
 Nine real screen-reader scenarios live in `test/screen-reader/` and run separately via
 `npm run test:screen-reader` using Guidepup + Playwright. See its README for machine
 setup, platform requirements, and diagnostic commands. They are not part of any browser
-suite or `test:release`. PRs targeting `dev` run smoke plus a focused seven-case
+suite or `test:release`. VoiceOver runs once per worker with fresh pages and logs per
+scenario. Only a timed-out `osascript` launch gets one delayed retry. The nine scenario
+assertions run once each. PRs targeting `dev` run smoke plus a focused seven-case
 `r-GOR-overview-recurrence.test.js` run on each supported Node version. Its complete
 runner output is retained in the `overview-recurrence-node-*` CI artifacts so the
 executed count can be checked independently of job status. PRs targeting `main` run the
 complete release gate: both Chrome binaries, package/SSR checks, static checks, and the
 separate VoiceOver + NVDA jobs.
 
-| Script                       | Tier                | Content                                                                                                        | When                   |
-| ---------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `npm run test`               | Smoke               | Browser smoke, load and recurrence cases plus Node SSR and field/description cases                             | DEFAULT / PRs to dev   |
-| `npm run test:extended`      | Reduced             | all reduced feature groups, 360 hand-written cases including smoke (`test/wc-tests/` + `test/wc-tests-smoke/`) | on demand / pre-merge  |
-| `npm run test:full`          | Full Cartesian      | 570 browser cases including reduced                                                                            | PRs to main / releases |
-| `npm run test:screen-reader` | Real screen readers | 9 Guidepup scenarios on the current reader OS                                                                  | CI accessibility jobs  |
+| Script                       | Tier                | Content                                                                                                   | When                   |
+| ---------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `npm run test`               | Smoke               | Browser smoke, load and recurrence cases plus Node SSR and field/description cases                        | DEFAULT / PRs to dev   |
+| `npm run test:extended`      | Reduced             | all reduced feature groups, 416 browser cases including smoke (`test/wc-tests/` + `test/wc-tests-smoke/`) | on demand / pre-merge  |
+| `npm run test:full`          | Full Cartesian      | 626 browser cases including reduced                                                                       | PRs to main / releases |
+| `npm run test:screen-reader` | Real screen readers | 9 Guidepup scenarios on the current reader OS                                                             | CI accessibility jobs  |
 
 Every script first runs `test/test-prep.js`, which builds `dist/` (the WC-level tests
 import the built module) and executes the Node import smoke test.
@@ -125,7 +127,8 @@ guards are tested.
   to `METHOD:REQUEST`; the default is `METHOD:PUBLISH`.
 - Recurrence keeps only apple/google/ical (google additionally removed on iOS). Raw
   `UNTIL` values are converted into an equivalent `COUNT` during decoration. A fully-past
-  series advances its start to the last occurrence.
+  series advances its start to the last occurrence. Locally generated ICS files with
+  `icsRdate` retain the original series and may keep `UNTIL`.
 - `pastDateHandling=hide` filters past entries from multi-date sets and only removes the
   whole button when ALL entries are past; `hidden` and the all-past hide case skip button
   generation entirely (the host element keeps its normal display value).

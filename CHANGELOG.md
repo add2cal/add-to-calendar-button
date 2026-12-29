@@ -2,6 +2,7 @@
 
 ## Version 3
 
+- v3.8 : Add `icsRdate` (`ics-rdate`) for extra occurrences in locally generated Apple/iCal files. Fix recurring all-day spans, week boundaries, combined recurrence limits and visitor time-zone conversion. Reject invalid count and interval attributes when using `ics-rdate`.
 - v3.7 : Rendered buttons to survive any DOM move
 - v3.6 : PRO group overviews expand recurring events, while subscription overviews show a global Add to Calendar Button instead of options per event; stronger sanitization for text input
 - v3.5 : Auto-set end-time if missing
