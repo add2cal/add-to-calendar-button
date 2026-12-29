@@ -1,6 +1,6 @@
 import { tzlib_get_ical_block } from 'timezones-ical-library';
 import { atcbVersion, isIOS, isAndroid, isSafari, isWebView, isProblematicWebView, defaultTarget } from '../core/globals';
-import { generate_time, format_datetime } from '../core/dates';
+import { generate_time, format_datetime, formatOriginalIcsRule } from '../core/dates';
 import { originalIcsSeries } from '../core/decorate-recurrence';
 import { ics_option_list, is_ics_calendar_date } from '../core/pure-util';
 import { escape_html, secure_url, rewrite_ical_text, format_ical_lines } from '../core/text';
@@ -203,7 +203,7 @@ function generate_ical(host: ShadowRoot | null, data: ATCBConfig, type: string, 
       }
     }
     if (recurrence) {
-      ics_lines.push(recurrence);
+      ics_lines.push(originalSeries && data.recurrence_simplified ? formatOriginalIcsRule(recurrence, date, formattedDate.allday) : recurrence);
     }
     if (data.dates![`${i}`]!.availability && data.dates![`${i}`]!.availability !== '') {
       const transpVal = (function () {

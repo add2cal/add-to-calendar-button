@@ -267,7 +267,7 @@ function toIsoOffset(off: string): string {
 }
 
 function zonedDateTime(date: string, time: string, timeZone: string): Date {
-  return new Date(`${date}T${time}:00${toIsoOffset(tzlib_get_offset(timeZone, date, time))}`);
+  return new Date(`${date}T${time}:00${timeZone === 'UTC' ? 'Z' : toIsoOffset(tzlib_get_offset(timeZone, date, time))}`);
 }
 
 const tzPartsFormatterCache = new Map<string, Intl.DateTimeFormat>();
@@ -392,7 +392,7 @@ function enrichParts(parts: ATCBDateParts): ATCBEnrichedDateParts {
 }
 
 function getPartsForTimeZone(dateObj: Date, timeZone: string): ATCBEnrichedDateParts {
-  const tzParts = timeZone ? getTzParts(dateObj, timeZone) : null;
+  const tzParts = timeZone && timeZone !== 'UTC' ? getTzParts(dateObj, timeZone) : null;
   return enrichParts(tzParts || getUtcParts(dateObj));
 }
 
@@ -610,6 +610,33 @@ function* iterateOccurrences(rule: ATCBRRuleParts, start: Date, tzid: string, ti
   for (const occurrence of iterateOccurrenceSteps(rule, start, tzid, time, options)) {
     if (occurrence) yield occurrence;
   }
+}
+
+// Only the original simplified rule saved for a generated ICS with RDATE needs this conversion.
+function formatOriginalIcsRule(rrule: string, date: Pick<ATCBDateEntry, 'startDate' | 'startTime' | 'timeZone'>, allDay: boolean): string {
+  const parts = rrule.split(';');
+  const untilIndex = parts.findIndex((part) => part.startsWith('UNTIL='));
+  if (untilIndex < 0) return rrule;
+  const until = parts[untilIndex]!.slice(6);
+  if (!/^\d{8}T\d{6}Z$/.test(until)) throw new Error('recurrence-until must be in format YYYYMMDDTHHMMSSZ');
+  parts[untilIndex] = 'UNTIL=' + (allDay ? until.slice(0, 8) : date.timeZone ? until : until.slice(0, -1));
+  const countIndex = parts.findIndex((part) => part.startsWith('COUNT='));
+  if (countIndex < 0) return parts.join(';');
+
+  // COUNT limits generated starts, not RDATE or EXDATE. Compare against UNTIL
+  // in the original series, independent of the current time or displayed date.
+  const rule = parseRRule(rrule);
+  const time = allDay ? '00:00' : date.startTime!;
+  const zone = allDay ? 'UTC' : map_special_time_zones(date.timeZone || 'UTC');
+  const start = zonedDateTime(date.startDate!, time, zone);
+  (rule.UNTIL as Date).setUTCSeconds(allDay ? 0 : Number(until.slice(13, 15)));
+  let steps = 0;
+  for (const occurrence of iterateOccurrenceSteps(rule, start, zone, time)) {
+    if (occurrence?.count === rule.COUNT) return parts.filter((_, index) => index !== untilIndex).join(';');
+    // Match the existing recurrence search budget without guessing the winning bound.
+    if (++steps > 10000) throw new Error('Cannot combine recurrence-count and recurrence-until for this ICS series; specify just one limit');
+  }
+  return parts.filter((_, index) => index !== countIndex).join(';');
 }
 
 // Get next occurrence and last if no next
@@ -853,4 +880,4 @@ function map_special_time_zones(timeZone: string): string {
   return specialTimeZoneMapping[`${timeZone.toUpperCase()}`] || timeZone;
 }
 
-export { generate_time, format_datetime, translate_via_time_zone, parseRRule, getNextOccurrence, map_special_time_zones };
+export { generate_time, format_datetime, translate_via_time_zone, parseRRule, getNextOccurrence, map_special_time_zones, formatOriginalIcsRule };

@@ -249,10 +249,10 @@ export const groups: ConfigurationGroup[] = [
         type: 'String',
         values: [{ text: 'YYYYMMDDTHHMMSSZ' }],
         detail: l(
-          'Defines an end date.\nWe automatically convert this into the correct COUNT value as UNTIL is not supported by all applications.',
-          'Definiert ein End-Datum.\nWir wandeln diesen Wert automatisch in einen korrekten COUNT-Wert um, da UNTIL nicht von allen Anwendungen unterstützt wird.',
-          'Définit une date de fin.\nNous la convertissons automatiquement en valeur COUNT correcte, car UNTIL n’est pas pris en charge par toutes les applications.',
-          'Define una fecha final.\nLa convertimos automáticamente al valor COUNT correcto, ya que UNTIL no es compatible con todas las aplicaciones.',
+          'Defines an end date.\nWe normally convert this to COUNT for compatibility. Locally generated ICS files with `ics-rdate` can keep UNTIL instead, as only one limit can be written. If the series is too long to determine which of two limits comes first, specify just one.',
+          'Definiert ein Enddatum.\nFür bessere Kompatibilität wandeln wir den Wert normalerweise in COUNT um. Lokal erzeugte ICS-Dateien mit `ics-rdate` können stattdessen UNTIL behalten, da nur eine Grenze geschrieben werden kann. Wenn die Serie zu lang ist, um die frühere von zwei Grenzen zu ermitteln, gib nur eine an.',
+          'Définit une date de fin.\nPour des raisons de compatibilité, nous convertissons normalement cette valeur en COUNT. Les fichiers ICS générés localement avec `ics-rdate` peuvent conserver UNTIL à la place, car une seule limite peut être écrite. Si la série est trop longue pour déterminer laquelle des deux limites s’applique en premier, indiquez-en une seule.',
+          'Define una fecha final.\nPor compatibilidad, normalmente la convertimos a COUNT. Los archivos ICS generados localmente con `ics-rdate` pueden conservar UNTIL en su lugar, ya que solo se puede escribir un límite. Si la serie es demasiado larga para determinar cuál de los dos límites se alcanza primero, especifica solo uno.',
         ),
       },
       {

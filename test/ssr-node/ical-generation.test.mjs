@@ -114,6 +114,36 @@ test('makeup date keeps the original weekly ICS series after the displayed event
   assert.ok(afterRule.includes('RDATE;TZID=America/New_York:20271120T101500'));
 });
 
+test('all-day makeup dates keep one inclusive recurrence bound after rebasing', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-11-08T12:00:00Z') });
+  const config = { startDate: '2027-11-04', endDate: '2027-11-06', startTime: '', endTime: '', timeZone: 'America/New_York', icsExdate: undefined, icsRdate: '2027-11-13' };
+  const prefix = 'RRULE:FREQ=WEEKLY;WKST=MO;INTERVAL=1;';
+  for (const [extra, expectedRule] of [
+    [{ recurrence: 'weekly', recurrence_until: '2027-11-18' }, prefix + 'UNTIL=20271118'],
+    [{ recurrence: 'weekly', recurrence_until: '2027-11-18', recurrence_count: 2 }, prefix + 'COUNT=2'],
+    [{ recurrence: 'weekly', recurrence_until: '20271118T235959Z', recurrence_count: 4 }, prefix + 'UNTIL=20271118'],
+    [{ recurrence: 'RRULE:FREQ=WEEKLY;UNTIL=20271118' }, 'RRULE:FREQ=WEEKLY;UNTIL=20271118'],
+  ]) {
+    const lines = (await calendar({ ...config, ...extra })).filter((line) => /^(?:DTSTART;VALUE=DATE:|DTEND;VALUE=DATE:|RRULE:FREQ=WEEKLY|RDATE;VALUE=DATE:)/.test(line));
+    assert.deepEqual(lines, ['DTSTART;VALUE=DATE:20271104', 'DTEND;VALUE=DATE:20271107', expectedRule, 'RDATE;VALUE=DATE:20271113']);
+  }
+});
+
+test('timed makeup dates compare the UTC bound against the local weekly start', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-11-08T12:00:00Z') });
+  const config = { startDate: '2027-11-04', timeZone: 'America/New_York', icsRdate: '2027-11-13', icsExdate: undefined, recurrence: 'weekly', recurrence_count: 2 };
+  const rule = async (until) => (await calendar({ ...config, recurrence_until: until })).find((line) => line.startsWith('RRULE:FREQ=WEEKLY'));
+  assert.equal(await rule('20271111T151459Z'), 'RRULE:FREQ=WEEKLY;WKST=MO;INTERVAL=1;UNTIL=20271111T151459Z');
+  assert.equal(await rule('20271111T151500Z'), 'RRULE:FREQ=WEEKLY;WKST=MO;INTERVAL=1;COUNT=2');
+});
+
+test('very long ICS rules with makeup dates do not guess which of two limits wins', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-11-03T12:00:00Z') });
+  const config = { startDate: '2027-11-04', startTime: '', endTime: '', timeZone: 'UTC', icsRdate: '2027-11-13', icsExdate: undefined, recurrence: 'weekly', recurrence_until: '2228-11-18' };
+  await assert.rejects(calendar({ ...config, recurrence_count: 10002 }), /specify just one limit/);
+  assert.ok((await calendar(config)).includes('RRULE:FREQ=WEEKLY;WKST=MO;INTERVAL=1;UNTIL=22281118'));
+});
+
 test('all-day additions deduplicate and coexist with RRULE and EXDATE', async () => {
   const lines = await calendar({ startTime: '', endTime: '', icsRdate: ['2030-05-25,2030-05-27', '2030-05-25', '2030-06-03'], icsExdate: '2030-05-27' });
   assert.ok(lines.includes('RRULE:FREQ=WEEKLY;COUNT=3'));
