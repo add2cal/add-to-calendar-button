@@ -1,6 +1,11 @@
 import { tzlib_get_offset } from 'timezones-ical-library';
 import { getNextOccurrence, parseRRule } from './dates';
-import type { ATCBConfig } from '../types';
+import { ics_option_list } from './pure-util';
+import type { ATCBConfig, ATCBDateEntry } from '../types';
+
+// Preserve the original calendar series without changing the displayed date
+// or the behavior of other calendar link generators.
+const originalIcsSeries = new WeakMap<ATCBConfig, { rule: string; date: Pick<ATCBDateEntry, 'startDate' | 'endDate' | 'startTime' | 'endTime' | 'timeZone'> }>();
 
 // format RRULE
 function decorate_data_rrule(data: ATCBConfig): ATCBConfig {
@@ -63,6 +68,9 @@ function decorate_data_recurring_events(data: ATCBConfig): ATCBConfig {
   const endDate = data.dates![0]!.endDate || startDate;
   const endTime = data.dates![0]!.endTime || '';
   const tzid = data.dates![0]!.timeZone || 'UTC';
+  if (data.dates!.length === 1 && data.recurrence && ics_option_list(data.icsRdate).length > 0) {
+    originalIcsSeries.set(data, { rule: data.recurrence, date: { startDate, endDate, startTime, endTime, timeZone: data.dates![0]!.timeZone } });
+  }
   const diff =
     (function () {
       if (endTime && endTime !== '' && startTime && startTime !== '') {
@@ -126,13 +134,20 @@ function decorate_data_recurring_events(data: ATCBConfig): ATCBConfig {
     return data;
   }
 
-  const newStartInstant = startTime ? new Date(`${data.startDate}T${startTime}:00${toIsoOffset(tzlib_get_offset(tzid, data.startDate, startTime))}`) : new Date(`${data.startDate}T00:00:00${toIsoOffset(tzlib_get_offset(tzid, data.startDate, '00:00'))}`);
-
-  const newEndDateTime = new Date(newStartInstant.getTime() + diff);
-  const nextEndLocal = formatInTz(newEndDateTime, tzid, !!(endTime && endTime !== ''));
-  if (nextEndLocal.date) {
-    data.endDate = nextEndLocal.date;
-    if (endTime && endTime !== '') data.endTime = nextEndLocal.time;
+  if (isAllDay) {
+    // DATE values describe calendar days, not instants. The inclusive end is
+    // made exclusive only when the ICS is serialized.
+    const calendarSpan = Date.parse(endDate!) - Date.parse(startDate!);
+    const shiftedEnd = new Date(Date.parse(nextLocalDate) + calendarSpan);
+    if (Number.isFinite(shiftedEnd.getTime())) data.endDate = shiftedEnd.toISOString().slice(0, 10);
+  } else {
+    const newStartInstant = new Date(`${data.startDate}T${startTime}:00${toIsoOffset(tzlib_get_offset(tzid, data.startDate, startTime!))}`);
+    const newEndDateTime = new Date(newStartInstant.getTime() + diff);
+    const nextEndLocal = formatInTz(newEndDateTime, tzid, !!endTime);
+    if (nextEndLocal.date) {
+      data.endDate = nextEndLocal.date;
+      if (endTime) data.endTime = nextEndLocal.time;
+    }
   }
 
   // set count (if given)
@@ -156,4 +171,4 @@ function decorate_data_recurring_events(data: ATCBConfig): ATCBConfig {
   return data;
 }
 
-export { decorate_data_rrule, decorate_data_recurring_events };
+export { decorate_data_rrule, decorate_data_recurring_events, originalIcsSeries };

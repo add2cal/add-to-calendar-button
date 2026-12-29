@@ -192,6 +192,7 @@ const wcParams: (keyof ATCBInputConfig)[] = [
   'icsGeo',
   'icsAttach',
   'icsExdate',
+  'icsRdate',
   'icsCreated',
   'icsUpdated',
   'disabled',
@@ -236,6 +237,7 @@ const wcProParams: (keyof ATCBInputConfig)[] = [
   'icsGeo',
   'icsAttach',
   'icsExdate',
+  'icsRdate',
   'disabled',
   'hidden',
   'fakeMobile',
@@ -280,7 +282,7 @@ const wcBooleanParams: (keyof ATCBInputConfig)[] = [
 ];
 const wcObjectParams: (keyof ATCBInputConfig)[] = ['customLabels', 'ty', 'rsvp', 'customVar', 'groupOverviewConfig'];
 const wcObjectArrayParams: (keyof ATCBInputConfig)[] = ['dates'];
-const wcArrayParams: (keyof ATCBInputConfig)[] = ['recurrence_byDay', 'recurrence_byMonth', 'recurrence_byMonthDay', 'images', 'options', 'optionsMobile', 'optionsIOS', 'icsCategories', 'icsAttach', 'icsExdate'];
+const wcArrayParams: (keyof ATCBInputConfig)[] = ['recurrence_byDay', 'recurrence_byMonth', 'recurrence_byMonthDay', 'images', 'options', 'optionsMobile', 'optionsIOS', 'icsCategories', 'icsAttach', 'icsExdate', 'icsRdate'];
 const wcNumberParams: (keyof ATCBInputConfig)[] = ['sequence', 'recurrence_interval', 'recurrence_count', 'icsPriority'];
 
 // DEFINING GLOBAL ICONS

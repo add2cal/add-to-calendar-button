@@ -64,7 +64,9 @@ function generate_time(data: ATCBConfig | ATCBDateEntry, style = 'delimiters', t
     const newEndDate = new Date(Date.UTC(endDate[0] as unknown as number, (endDate[1] as unknown as number) - 1, endDate[2] as unknown as number, 12, 0, 0));
     // increment the end day by 1 for Google Calendar, iCal, and Microsoft (but only if mobile, since desktop does not need this)
     // TODO: remove Microsoft from this list as soon as they fixed their bugs
-    if (targetCal === 'google' || (targetCal === 'microsoft' && !isMobile()) || targetCal === 'msteams' || targetCal === 'ical') {
+    if (targetCal === 'ical') {
+      newEndDate.setUTCDate(newEndDate.getUTCDate() + 1);
+    } else if (targetCal === 'google' || (targetCal === 'microsoft' && !isMobile()) || targetCal === 'msteams') {
       newEndDate.setDate(newEndDate.getDate() + 1);
     }
     // return formatted data

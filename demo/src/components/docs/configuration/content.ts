@@ -349,10 +349,10 @@ groups.push(
   {
     id: 'ics-parameters',
     intro: l(
-      '**These options only shape the generated ics file - they apply to the "apple" and "ical" calendar types; every other type simply ignores them (no error, no dropped option).**\n\nAll of them except "ics-exdate" can also be set per date entry within the multi-date "dates" array (root-level values override entry values, like the other date fields).',
-      '**Diese Optionen beeinflussen ausschließlich die generierte ics-Datei - sie gelten für die Kalender-Typen "apple" und "ical"; alle anderen Typen ignorieren sie einfach (kein Fehler, keine entfernte Option).**\n\nAlle außer "ics-exdate" können im Multi-Date-Fall auch pro Datums-Eintrag im "dates"-Array gesetzt werden (Root-Werte überschreiben Eintrags-Werte, wie bei den anderen Datums-Feldern).',
-      '**Ces options modifient uniquement le fichier ics généré : elles s’appliquent aux calendriers « apple » et « ical » ; tous les autres les ignorent simplement (sans erreur ni suppression d’option).**\n\nToutes sauf « ics-exdate » peuvent aussi être définies pour chaque entrée du tableau multi-date « dates » (les valeurs racine remplacent celles de l’entrée, comme pour les autres champs de date).',
-      '**Estas opciones solo modifican el archivo ics generado: se aplican a los tipos de calendario «apple» e «ical»; los demás simplemente las ignoran (sin error ni opción descartada).**\n\nTodas salvo «ics-exdate» también pueden definirse por cada entrada del array «dates» de varias fechas (los valores raíz prevalecen, como en los demás campos de fecha).',
+      '**These options only shape the generated ics file - they apply to the "apple" and "ical" calendar types; every other type simply ignores them (no error, no dropped option).**\n\nAll of them except "ics-exdate" and "ics-rdate" can also be set per date entry within the multi-date "dates" array (root-level values override entry values, like the other date fields).',
+      '**Diese Optionen beeinflussen ausschließlich die generierte ics-Datei - sie gelten für die Kalender-Typen "apple" und "ical"; alle anderen Typen ignorieren sie einfach (kein Fehler, keine entfernte Option).**\n\nAlle außer "ics-exdate" und "ics-rdate" können im Multi-Date-Fall auch pro Datums-Eintrag im "dates"-Array gesetzt werden (Root-Werte überschreiben Eintrags-Werte, wie bei den anderen Datums-Feldern).',
+      '**Ces options modifient uniquement le fichier ics généré : elles s’appliquent aux calendriers « apple » et « ical » ; tous les autres les ignorent simplement (sans erreur ni suppression d’option).**\n\nToutes sauf « ics-exdate » et « ics-rdate » peuvent aussi être définies pour chaque entrée du tableau multi-date « dates » (les valeurs racine remplacent celles de l’entrée, comme pour les autres champs de date).',
+      '**Estas opciones solo modifican el archivo ics generado: se aplican a los tipos de calendario «apple» e «ical»; los demás simplemente las ignoran (sin error ni opción descartada).**\n\nTodas salvo «ics-exdate» e «ics-rdate» también pueden definirse por cada entrada del array «dates» de varias fechas (los valores raíz prevalecen, como en los demás campos de fecha).',
     ),
     rows: [
       simple(
@@ -398,10 +398,19 @@ groups.push(
         'ics-exdate',
         'String / Array',
         [{ text: 'YYYY-MM-DD' }],
-        'Excludes dates from a recurring event (a comma-separated list of dates). Requires the "recurrence" option and is the only one of these options that cannot be set per date entry.',
-        'Schließt Termine aus einer Terminserie aus (eine kommaseparierte Liste von Terminen). Erfordert die "recurrence"-Option und ist die einzige dieser Optionen, die nicht pro Datums-Eintrag gesetzt werden kann.',
+        'Excludes dates from a recurring event (a comma-separated list of dates). Requires the "recurrence" option and cannot be set per date entry.',
+        'Schließt Termine aus einer Terminserie aus (eine kommaseparierte Liste von Terminen). Erfordert die "recurrence"-Option und kann nicht pro Datums-Eintrag gesetzt werden.',
         'Exclut des dates d’un événement récurrent (liste séparée par des virgules). Nécessite « recurrence » et ne peut pas être définie par entrée de date.',
-        'Excluye fechas de un evento recurrente (lista separada por comas). Requiere «recurrence» y es la única que no puede definirse por entrada.',
+        'Excluye fechas de un evento recurrente (lista separada por comas). Requiere «recurrence» y no puede definirse por entrada.',
+      ),
+      simple(
+        'ics-rdate',
+        'String / Array',
+        [{ text: 'YYYY-MM-DD' }],
+        'Adds dates to an existing recurring event with a single date entry. Set it at the top level, not inside `dates`. Use comma-separated dates in HTML (`ics-rdate="2027-11-06,2027-11-13"`) or a string or array in JavaScript (`icsRdate: ["2027-11-06", "2027-11-13"]`).\n\nEach extra date uses the series’ start time and time zone, or stays all-day for an all-day series. A date already in the series occurs once. `ics-exdate` wins if it also lists that date.\n\nOnly applies to locally generated Apple/iCal files, not calendar links, external ICS files, or proxy downloads. The local ICS keeps the original series start and rule, so it can include past occurrences. Extra dates do not change the date shown on the button or how `past-date-handling` hides or disables it.',
+        'Ergänzt zusätzliche Termine zu einer bestehenden Terminserie mit einem Datums-Eintrag. Setze die Option auf oberster Ebene, nicht in `dates`. Verwende in HTML eine kommaseparierte Liste (`ics-rdate="2027-11-06,2027-11-13"`) oder in JavaScript einen String oder ein Array (`icsRdate: ["2027-11-06", "2027-11-13"]`).\n\nZusätzliche Termine übernehmen Startzeit und Zeitzone der Serie. Ganztägige Termine bleiben ganztägig. Doppelte Termine erscheinen nur einmal. `ics-exdate` hat Vorrang.\n\nGilt nur für lokal erzeugte Apple/iCal-Dateien, nicht für Kalenderlinks, externe ICS-Dateien oder Proxy-Downloads. Die lokale ICS-Datei behält den ursprünglichen Serienstart und die Regel bei und kann daher vergangene Termine enthalten. Zusätzliche Termine ändern weder das angezeigte Datum noch, ob `past-date-handling` den Button ausblendet oder deaktiviert.',
+        'Ajoute des dates à un événement récurrent existant avec une seule entrée de date. Définissez cette option à la racine, pas dans `dates`. Utilisez des dates séparées par des virgules en HTML (`ics-rdate="2027-11-06,2027-11-13"`), ou une chaîne ou un tableau en JavaScript (`icsRdate: ["2027-11-06", "2027-11-13"]`).\n\nLes dates supplémentaires reprennent l’heure de début et le fuseau horaire de la série, ou restent en journée entière. Les doublons ne comptent qu’une fois. `ics-exdate` est prioritaire.\n\nS’applique uniquement aux fichiers Apple/iCal générés localement, pas aux liens, fichiers ICS externes ni téléchargements via un proxy. Le fichier ICS local conserve le début et la règle d’origine et peut donc inclure des dates passées. Les dates supplémentaires ne changent ni la date affichée ni le masquage ou la désactivation du bouton par `past-date-handling`.',
+        'Añade fechas a un evento recurrente existente con una sola entrada de fecha. Configura la opción en el nivel raíz, no en `dates`. Usa fechas separadas por comas en HTML (`ics-rdate="2027-11-06,2027-11-13"`) o una cadena o un array en JavaScript (`icsRdate: ["2027-11-06", "2027-11-13"]`).\n\nLas fechas adicionales heredan la hora de inicio y la zona horaria de la serie, o siguen siendo de día completo. Las fechas duplicadas solo cuentan una vez. `ics-exdate` tiene prioridad.\n\nSolo se aplica a archivos Apple/iCal generados localmente, no a enlaces, archivos ICS externos ni descargas mediante proxy. El archivo ICS local conserva el inicio y la regla originales y puede incluir fechas pasadas. Las fechas adicionales no cambian la fecha del botón ni si `past-date-handling` lo oculta o desactiva.',
       ),
       simple(
         'ics-created',
@@ -720,6 +729,7 @@ const sourceOrder = [
   'ics-geo',
   'ics-attach',
   'ics-exdate',
+  'ics-rdate',
   'ics-created',
   'ics-updated',
   'options',

@@ -75,8 +75,66 @@ test('all-day exclusions remain DATE values without offset conversion', async ()
   assert.ok(!lines.includes('BEGIN:VTIMEZONE'));
 });
 
+test('recurring all-day ICS retains its inclusive span before and after DST rebasing', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-11-03T12:00:00Z') });
+  const config = { startDate: '2027-11-04', endDate: '2027-11-06', startTime: '', endTime: '', timeZone: 'America/New_York', icsExdate: '2027-11-18' };
+  const range = async (extra) => (await calendar({ ...config, ...extra })).filter((line) => /^(?:DTSTART|DTEND|RRULE|EXDATE)[:;]/.test(line));
+  await t.test('original occurrence and nonrecurring control', async () => {
+    assert.deepEqual(await range(), ['DTSTART;VALUE=DATE:20271104', 'DTEND;VALUE=DATE:20271107', 'RRULE:FREQ=WEEKLY;COUNT=3', 'EXDATE;VALUE=DATE:20271118']);
+    assert.deepEqual(await range({ recurrence: undefined, icsExdate: undefined }), ['DTSTART;VALUE=DATE:20271104', 'DTEND;VALUE=DATE:20271107']);
+  });
+  t.mock.timers.setTime(Date.parse('2027-11-08T12:00:00Z'));
+  await t.test('next occurrence after DST ends', async () => {
+    assert.deepEqual(await range(), ['DTSTART;VALUE=DATE:20271111', 'DTEND;VALUE=DATE:20271114', 'RRULE:FREQ=WEEKLY;COUNT=2', 'EXDATE;VALUE=DATE:20271118']);
+  });
+});
+
 test('floating times retain no TZID or UTC suffix', () => {
   const content = generate_ical(null, { dates: [{ name: 'Floating', startDate: '2030-05-20', endDate: '2030-05-20', startTime: '10:15', endTime: '11:00', timeZone: '' }], recurrence: 'RRULE:FREQ=WEEKLY;COUNT=3', icsExdate: '2030-05-27' }, 'ical', 'all', false, true).content;
   assert.ok(content.includes('DTSTART:20300520T101500\r\n'));
   assert.ok(content.includes('EXDATE:20300527T101500\r\n'));
+});
+
+test('makeup date keeps the original weekly ICS series after the displayed event rebases', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-11-08T12:00:00Z') });
+  const config = {
+    startDate: '2027-11-04',
+    timeZone: 'America/New_York',
+    icsRdate: '2027-11-13',
+    icsExdate: '2027-11-11',
+  };
+  const lines = await calendar(config);
+  assert.ok(lines.includes('RDATE;TZID=America/New_York:20271113T101500'));
+  assert.ok(lines.includes('DTSTART;TZID=America/New_York:20271104T101500'));
+  assert.ok(lines.includes('RRULE:FREQ=WEEKLY;COUNT=3'));
+  assert.ok(lines.includes('EXDATE;TZID=America/New_York:20271111T101500'));
+  t.mock.timers.setTime(Date.parse('2027-11-19T12:00:00Z'));
+  const afterRule = await calendar({ ...config, icsRdate: '2027-11-20' });
+  assert.ok(afterRule.includes('RRULE:FREQ=WEEKLY;COUNT=3'));
+  assert.ok(afterRule.includes('RDATE;TZID=America/New_York:20271120T101500'));
+});
+
+test('all-day additions deduplicate and coexist with RRULE and EXDATE', async () => {
+  const lines = await calendar({ startTime: '', endTime: '', icsRdate: ['2030-05-25,2030-05-27', '2030-05-25', '2030-06-03'], icsExdate: '2030-05-27' });
+  assert.ok(lines.includes('RRULE:FREQ=WEEKLY;COUNT=3'));
+  assert.ok(lines.includes('RDATE;VALUE=DATE:20300525,20300527,20300603'));
+  assert.ok(lines.includes('EXDATE;VALUE=DATE:20300527'));
+  // RFC 5545 recurrence set: union with the three weekly starts, then subtract EXDATE.
+  const values = (property) => lines.find((line) => line.startsWith(property + ';')).split(':')[1].split(',');
+  const occurrences = [...new Set(['20300520', '20300527', '20300603', ...values('RDATE')])].filter((date) => !values('EXDATE').includes(date));
+  assert.deepEqual(occurrences.sort(), ['20300520', '20300525', '20300603']);
+});
+
+test('UTC-routed additions use the inherited time with date rollover', async () => {
+  const lines = await calendar({ startTime: '23:15', endTime: '23:45', icsRdate: '2030-05-25' });
+  assert.ok(lines.includes('RDATE:20300526T041500Z'));
+  assert.ok(!lines.includes('BEGIN:VTIMEZONE'));
+});
+
+test('RDATE rejects invalid dates, rules without recurrence, and nested entries', async () => {
+  for (const date of ['2030-02-29', '2030-05-25T10:15:00Z', '2030-05-25/2030-05-26', '2030-05-25\r\nSUMMARY:extra']) {
+    await assert.rejects(calendar({ icsRdate: date }), /icsRdate entries.*YYYY-MM-DD/);
+  }
+  await assert.rejects(calendar({ icsRdate: '2030-05-25', recurrence: undefined, icsExdate: undefined }), /icsRdate requires/);
+  await assert.rejects(calendar({ dates: [{ name: 'Weekly sync', startDate: '2030-05-20', icsRdate: '2030-05-25' }] }), /icsRdate.*top level/);
 });

@@ -181,6 +181,7 @@ export interface ATCBInputConfig {
   icsGeo?: string;
   icsAttach?: string[] | string;
   icsExdate?: string[] | string;
+  icsRdate?: string[] | string;
   disabled?: boolean | string;
   hidden?: boolean | string;
   pastDateHandling?: string;
@@ -281,6 +282,7 @@ export interface ATCBConfig {
   styleSource?: string;
   loadAllStyles?: boolean;
   icsExdate?: string[] | string;
+  icsRdate?: string[] | string;
   disabled?: boolean;
   hidden?: boolean;
   pastDateHandling?: string;
@@ -474,6 +476,7 @@ export interface ATCBActionEventConfig {
   icsGeo?: string;
   icsAttach?: string[] | string;
   icsExdate?: string[] | string;
+  icsRdate?: string[] | string;
   proxy?: boolean;
   fakeMobile?: boolean;
   fakeIOS?: boolean;
@@ -563,6 +566,7 @@ export type AddToCalendarButtonType = {
   icsGeo?: string;
   icsAttach?: string[] | string;
   icsExdate?: string[] | string;
+  icsRdate?: string[] | string;
   disabled?: boolean | string;
   hidden?: boolean | string;
   pastDateHandling?: string;
