@@ -1,6 +1,6 @@
 import { tzlib_get_offset } from 'timezones-ical-library';
 import { getNextOccurrence, parseRRule } from './dates';
-import { ics_option_list } from './pure-util';
+import { ics_option_list, is_ics_calendar_date } from './pure-util';
 import type { ATCBConfig, ATCBDateEntry } from '../types';
 
 // Preserve the original calendar series without changing the displayed date
@@ -42,6 +42,14 @@ function decorate_data_rrule(data: ATCBConfig): ATCBConfig {
       // if only date, add time
       if (data.recurrence_until.length < 9) {
         data.recurrence_until += 'T235959Z';
+      }
+      // Check the bound before rebasing can normalize or discard it. Generated ICS with RDATE retains it.
+      if (ics_option_list(data.icsRdate).length > 0) {
+        const until = data.recurrence_until;
+        const calendarDate = `${until.slice(0, 4)}-${until.slice(4, 6)}-${until.slice(6, 8)}`;
+        if (!/^\d{8}T(?:[01]\d|2[0-3])[0-5]\d[0-5]\dZ$/.test(until) || !is_ics_calendar_date(calendarDate)) {
+          throw new Error('recurrence-until must be a valid UTC date and time in format YYYYMMDDTHHMMSSZ');
+        }
       }
       data.recurrence = data.recurrence + ';UNTIL=' + data.recurrence_until;
     }

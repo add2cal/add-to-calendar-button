@@ -94,6 +94,9 @@ Node security cases in `test/ssr-node/field-text.test.mjs` and
 - ICAL-SEC-12: proxy paths encode components and share navigation and resolved output
 - ICAL-SEC-13: proxy authority rejects URL syntax rather than changing the destination
 
+Generated ICS cases in `test/ssr-node/ical-generation.test.mjs` include rejection of
+impossible simplified UNTIL dates and times when the original rule is retained for RDATE.
+
 Description preservation cases also run in the default suite:
 
 - DESC-01: nested descriptions preserve literal text in plain, HTML and ICS output

@@ -137,6 +137,21 @@ test('timed makeup dates compare the UTC bound against the local weekly start', 
   assert.equal(await rule('20271111T151500Z'), 'RRULE:FREQ=WEEKLY;WKST=MO;INTERVAL=1;COUNT=2');
 });
 
+test('simplified ICS rules with makeup dates reject impossible UNTIL dates and times', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-11-08T12:00:00Z') });
+  const config = { startDate: '2027-11-04', endDate: '2027-11-06', timeZone: 'America/New_York', icsRdate: '2027-11-13', icsExdate: undefined, recurrence: 'weekly' };
+  for (const until of ['2027-11-31', '2027-02-29', '2027-13-01']) {
+    await t.test(`all-day ${until}`, async () => {
+      await assert.rejects(calendar({ ...config, startTime: '', endTime: '', recurrence_until: until }), /recurrence-until must be a valid UTC date and time/);
+    });
+  }
+  for (const until of ['20271118T256000Z', '20271118T240000Z', '20271118T126000Z', '20271118T101561Z', '20271118T151500Z;COUNT=3']) {
+    await t.test(`timed ${until}`, async () => {
+      await assert.rejects(calendar({ ...config, recurrence_until: until }), /recurrence-until must be a valid UTC date and time/);
+    });
+  }
+});
+
 test('very long ICS rules with makeup dates do not guess which of two limits wins', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-11-03T12:00:00Z') });
   const config = { startDate: '2027-11-04', startTime: '', endTime: '', timeZone: 'UTC', icsRdate: '2027-11-13', icsExdate: undefined, recurrence: 'weekly', recurrence_until: '2228-11-18' };
