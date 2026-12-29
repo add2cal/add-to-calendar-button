@@ -120,7 +120,11 @@ test('all-day additions deduplicate and coexist with RRULE and EXDATE', async ()
   assert.ok(lines.includes('RDATE;VALUE=DATE:20300525,20300527,20300603'));
   assert.ok(lines.includes('EXDATE;VALUE=DATE:20300527'));
   // RFC 5545 recurrence set: union with the three weekly starts, then subtract EXDATE.
-  const values = (property) => lines.find((line) => line.startsWith(property + ';')).split(':')[1].split(',');
+  const values = (property) =>
+    lines
+      .find((line) => line.startsWith(property + ';'))
+      .split(':')[1]
+      .split(',');
   const occurrences = [...new Set(['20300520', '20300527', '20300603', ...values('RDATE')])].filter((date) => !values('EXDATE').includes(date));
   assert.deepEqual(occurrences.sort(), ['20300520', '20300525', '20300603']);
 });
