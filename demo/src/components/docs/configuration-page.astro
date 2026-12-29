@@ -2,7 +2,6 @@
 import Detail from './configuration/detail.astro';
 import { groups, intro, type ConfigurationLocale } from './configuration/content';
 import ConfigurationSearch from './configuration/search.vue';
-import DemoCard from './demo-card.astro';
 import GiftInterstitial from './examples/gift-interstitial.astro';
 import { useTranslations } from '@utils/i18n';
 
@@ -19,29 +18,6 @@ const localize = <T,>(values: Record<ConfigurationLocale, T>): T => {
 };
 const eyebrow = localize({ en: 'Adjust to your needs', de: 'Passe es an deine Bedürfnisse an', fr: 'Adaptez-le à vos besoins', es: 'Adáptalo a tus necesidades' });
 const parameters = groups.flatMap((group) => group.rows.map((row) => row.name));
-const makeupSeries = {
-  name: localize({ en: 'Weekly practice', de: 'Wöchentliches Training', fr: 'Entraînement hebdomadaire', es: 'Entrenamiento semanal' }),
-  startDate: '2027-11-04',
-  startTime: '10:15',
-  endTime: '11:00',
-  timeZone: 'America/New_York',
-  recurrence: 'RRULE:FREQ=WEEKLY;COUNT=3',
-  icsRdate: '2027-11-13',
-  icsExdate: '2027-11-11',
-  options: ['iCal'],
-  language: locale,
-};
-const makeupCode = `<add-to-calendar-button
-  name="${makeupSeries.name}"
-  start-date="${makeupSeries.startDate}"
-  start-time="${makeupSeries.startTime}"
-  end-time="${makeupSeries.endTime}"
-  time-zone="${makeupSeries.timeZone}"
-  recurrence="${makeupSeries.recurrence}"
-  ics-rdate="${makeupSeries.icsRdate}"
-  ics-exdate="${makeupSeries.icsExdate}"
-  options="iCal"
-></add-to-calendar-button>`;
 const qualifier = {
   pro: t('docs.common.pro-only'),
   required: t('docs.configuration.required'),
@@ -111,20 +87,6 @@ const qualifier = {
               </tbody>
             </table>
           </div>
-          {group.id === 'ics-parameters' && (
-            <DemoCard
-              id="ics-rdate-example"
-              title={localize({ en: 'Weekly series with a makeup date', de: 'Wöchentliche Serie mit Ersatztermin', fr: 'Série hebdomadaire avec une séance de rattrapage', es: 'Serie semanal con una fecha de recuperación' })}
-              text={localize({
-                en: 'The download contains November 4, 13, and 18, 2027, at 10:15 New York time. November 13 is the makeup date. Remove ics-exdate to keep November 11 too.',
-                de: 'Der Download enthält den 4., 13. und 18. November 2027, jeweils um 10:15 Uhr New Yorker Zeit. Der 13. November ist der Ersatztermin. Ohne ics-exdate bleibt der 11. November erhalten.',
-                fr: 'Le fichier contient les 4, 13 et 18 novembre 2027 à 10 h 15, heure de New York. Le 13 novembre est la séance de rattrapage. Retirez ics-exdate pour conserver aussi le 11 novembre.',
-                es: 'La descarga incluye el 4, 13 y 18 de noviembre de 2027 a las 10:15, hora de Nueva York. El 13 es la fecha de recuperación. Quita ics-exdate para conservar también el 11.',
-              })}
-              config={makeupSeries}
-              code={makeupCode}
-            />
-          )}
         </section>
         {(groupIndex === 1 || groupIndex === 3) && <GiftInterstitial locale={locale} prompt={t('docs.examples.pro.prompt')} action={t('docs.examples.pro.action')} imageAlt={t('docs.examples.pro.image-alt')} />}
       </>

@@ -1,6 +1,6 @@
 {
   "name": "add-to-calendar-button",
-  "version": "3.7.1",
+  "version": "3.8.0",
   "engines": {
     "node": ">=18.17.0",
     "npm": ">=9.6.7"
@@ -133,13 +133,13 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@guidepup/guidepup": "0.41.0",
-    "@guidepup/playwright": "0.21.0",
+    "@guidepup/guidepup": "0.41.1",
+    "@guidepup/playwright": "0.22.0",
     "@guidepup/setup": "0.30.0",
     "@open-wc/testing": "^5.0.0",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@types/node": "^26.6.12",
-    "@typescript/native": "npm:typescript@^7.0.2",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "@web/dev-server-esbuild": "^2.0.1",
     "@web/test-runner": "^1.0.1",
     "axe-core": "^4.14.1",
@@ -156,7 +156,7 @@
     "prettier": "3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "typescript": "npm:@typescript/typescript6@^6.0.3",
-    "typescript-eslint": "^8.76.0",
-    "vite": "^8.4.4"
+    "typescript-eslint": "^8.79.0",
+    "vite": "^8.4.6"
   }
 }
