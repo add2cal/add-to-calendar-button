@@ -1,14 +1,16 @@
-import { screenReaderTest as test } from '@guidepup/playwright';
+import { screenReaderTest } from '@guidepup/playwright';
+import { voiceOverTest } from './voiceover.js';
 import { expect } from '@playwright/test';
-import { attachSpeech, checkpointSpeech, closeWithEscape, expectSpeech, mount, openList, readTo, tabTo, triggerName } from './helpers';
+import { attachSpeech, checkpointSpeech, closeWithEscape, expectSpeech, mount, openList, readTo, tabTo, triggerName } from './helpers.js';
 
 const platform = (globalThis as typeof globalThis & { process: { platform: string } }).process.platform;
 const isVoiceOver = platform === 'darwin';
+const test: typeof screenReaderTest = isVoiceOver ? voiceOverTest : screenReaderTest;
 
 // VoiceOver's full capture waits for speech to stabilize after every command,
 // which makes the suite several times slower. NVDA needs full capture because
 // form-control labels can arrive after its initial "form landmark" utterance.
-test.use({ screenReaderStartOptions: { capture: isVoiceOver ? 'initial' : true } });
+if (!isVoiceOver) test.use({ screenReaderStartOptions: { capture: true } });
 
 // Form submission below asserts focus and validity, not spoken output. Avoid
 // VoiceOver's full speech wait for these activations; leave NVDA unchanged.

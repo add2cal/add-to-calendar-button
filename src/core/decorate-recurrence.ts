@@ -5,7 +5,8 @@ import type { ATCBConfig, ATCBDateEntry } from '../types';
 
 // Preserve the original calendar series without changing the displayed date
 // or the behavior of other calendar link generators.
-const originalIcsSeries = new WeakMap<ATCBConfig, { rule: string; date: Pick<ATCBDateEntry, 'startDate' | 'endDate' | 'startTime' | 'endTime' | 'timeZone'> }>();
+type SeriesClock = { date: string; time: string; zone: string };
+const originalIcsSeries = new WeakMap<ATCBConfig, { rule: string; date: Pick<ATCBDateEntry, 'startDate' | 'endDate' | 'startTime' | 'endTime' | 'timeZone'>; source?: SeriesClock }>();
 
 function parseIcsRuleInteger(value: number | string, field: 'count' | 'interval'): number {
   const parsed = Number(value);
@@ -89,14 +90,14 @@ function decorate_data_rrule(data: ATCBConfig): ATCBConfig {
 }
 
 // Adjust recurring events for next data
-function decorate_data_recurring_events(data: ATCBConfig): ATCBConfig {
-  const startDate = data.dates![0]!.startDate;
-  const startTime = data.dates![0]!.startTime;
-  const endDate = data.dates![0]!.endDate || startDate;
-  const endTime = data.dates![0]!.endTime || '';
-  const tzid = data.dates![0]!.timeZone || 'UTC';
+function decorate_data_recurring_events(data: ATCBConfig, source?: SeriesClock): ATCBConfig {
+  const entry = data.dates![0]!;
+  const { startDate, startTime, timeZone } = entry;
+  const endDate = entry.endDate || startDate;
+  const endTime = entry.endTime || '';
+  const tzid = timeZone || 'UTC';
   if (data.dates!.length === 1 && data.recurrence && ics_option_list(data.icsRdate).length > 0) {
-    originalIcsSeries.set(data, { rule: data.recurrence, date: { startDate, endDate, startTime, endTime, timeZone: data.dates![0]!.timeZone } });
+    originalIcsSeries.set(data, { rule: data.recurrence, date: { startDate, endDate, startTime, endTime, timeZone }, source });
   }
   const diff =
     (function () {
@@ -153,27 +154,23 @@ function decorate_data_recurring_events(data: ATCBConfig): ATCBConfig {
 
   const nextLocalDate = formatInTz(occurenceData.nextOccurrence, tzid, false).date;
 
-  if (nextLocalDate) {
-    data.startDate = nextLocalDate;
-    if (startTime) data.startTime = startTime; // This project intentionally does not support BYHOUR (or other sub-daily expansion rules), so we keep the original wall-clock time.
-  } else {
-    // If formatting failed, keep original dates to avoid Safari crash
-    return data;
-  }
+  // Preserve the local start time and leave the original date intact if formatting failed.
+  if (!nextLocalDate) return data;
+  entry.startDate = nextLocalDate;
 
   if (isAllDay) {
     // DATE values describe calendar days, not instants. The inclusive end is
     // made exclusive only when the ICS is serialized.
     const calendarSpan = Date.parse(endDate!) - Date.parse(startDate!);
     const shiftedEnd = new Date(Date.parse(nextLocalDate) + calendarSpan);
-    if (Number.isFinite(shiftedEnd.getTime())) data.endDate = shiftedEnd.toISOString().slice(0, 10);
+    if (Number.isFinite(shiftedEnd.getTime())) entry.endDate = shiftedEnd.toISOString().slice(0, 10);
   } else {
-    const newStartInstant = new Date(`${data.startDate}T${startTime}:00${toIsoOffset(tzlib_get_offset(tzid, data.startDate, startTime!))}`);
+    const newStartInstant = new Date(`${nextLocalDate}T${startTime}:00${toIsoOffset(tzlib_get_offset(tzid, nextLocalDate, startTime!))}`);
     const newEndDateTime = new Date(newStartInstant.getTime() + diff);
     const nextEndLocal = formatInTz(newEndDateTime, tzid, !!endTime);
     if (nextEndLocal.date) {
-      data.endDate = nextEndLocal.date;
-      if (endTime) data.endTime = nextEndLocal.time;
+      entry.endDate = nextEndLocal.date;
+      if (endTime) entry.endTime = nextEndLocal.time;
     }
   }
 
@@ -185,14 +182,11 @@ function decorate_data_recurring_events(data: ATCBConfig): ATCBConfig {
       data.recurrence_interval = '';
     } else {
       data.recurrence_count = occurenceData.adjustedCount;
-      data.recurrence = data.recurrence!.replace(/;?COUNT=\d+/i, ';COUNT=' + data.recurrence_count);
-      if (data.recurrence_until && data.recurrence_until !== '') {
-        data.recurrence_until = '';
-        data.recurrence = data.recurrence.replace(/;?UNTIL=\w+/i, ';COUNT=' + data.recurrence_count);
-        if (data.dates && data.dates[0]!.recurrence) {
-          data.dates[0]!.recurrence = (data.dates[0]!.recurrence as string).replace(/;?UNTIL=\w+/i, ';COUNT=' + data.recurrence_count);
-        }
-      }
+      // Rebased links and files get a single remaining count, even when both limits were supplied.
+      const rule = data.recurrence!;
+      const count = ';COUNT=' + data.recurrence_count;
+      data.recurrence = rule.includes(';COUNT=') ? rule.replace(/;COUNT=\d+/i, count).replace(/;UNTIL=\w+/i, '') : rule.replace(/;UNTIL=\w+/i, count);
+      if (data.recurrence_until) data.recurrence_until = '';
     }
   }
   return data;

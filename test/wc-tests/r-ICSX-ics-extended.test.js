@@ -2,9 +2,9 @@
  * Reduced Suite - Group ICSX: Extended ics options (case list: .ai/TEST-CASES.md)
  *
  * The ics* options (icsReminder, icsUrl, icsCategories, icsClass, icsPriority, icsGeo,
- * icsAttach + root-level icsExdate) shape ONLY the generated ics file (Apple/iCal).
+ * icsAttach + root-level icsExdate and icsRdate) shape ONLY the generated ics file (Apple/iCal).
  * Every other calendar type ignores them by design: urls stay identical, options stay
- * untouched. All except icsExdate work per date entry in the multi-date case, following
+ * untouched. All except icsExdate and icsRdate work per date entry in the multi-date case, following
  * the root-overrides-entries contract of the other date fields.
  */
 import { expect, aTimeout } from '@open-wc/testing';
@@ -157,9 +157,41 @@ describe('Group ICSX - extended ics options', () => {
   it('ICSX-08: without the options, none of the new properties appear (output stability)', async () => {
     const ics = await icsFor(baseEvent({}), 'atcb-icsx08');
     const ev = ics.events[0];
-    for (const name of ['URL', 'CATEGORIES', 'CLASS', 'PRIORITY', 'GEO', 'X-APPLE-STRUCTURED-LOCATION', 'ATTACH', 'EXDATE']) {
+    for (const name of ['URL', 'CATEGORIES', 'CLASS', 'PRIORITY', 'GEO', 'X-APPLE-STRUCTURED-LOCATION', 'ATTACH', 'EXDATE', 'RDATE']) {
       expect(ev.prop(name), name + ' absent').to.equal(null);
     }
     expect(ev.lines, 'no alarm block').to.not.include('BEGIN:VALARM');
+  });
+
+  it('ICSX-09: ics-rdate accepts lists and JSON arrays, takes precedence over the alias and preserves the series', async () => {
+    const config = baseEvent({ recurrence: 'weekly', 'recurrence-count': '3', 'ics-exdate': '2050-06-22', icsRdate: '2050-07-01' });
+    for (const [index, dates] of ['2050-06-20, 2050-06-23', ['2050-06-20', '2050-06-23', '2050-06-20']].entries()) {
+      const { events } = await icsFor({ ...config, 'ics-rdate': dates }, 'atcb-icsx09-' + index);
+      expect(events[0].prop('DTSTART')).to.equal('DTSTART;TZID=America/New_York:20500615T100000');
+      expect(events[0].value('RRULE')).to.equal('FREQ=WEEKLY;WKST=MO;INTERVAL=1;COUNT=3');
+      expect(events[0].prop('EXDATE')).to.equal('EXDATE;TZID=America/New_York:20500622T100000');
+      expect(events[0].prop('RDATE')).to.equal('RDATE;TZID=America/New_York:20500620T100000,20500623T100000');
+    }
+  });
+
+  it('ICSX-10: ics-rdate rejects truncated recurrence counts and intervals in HTML', async () => {
+    const mute = muteConsole(['error', 'warn', 'log']);
+    try {
+      for (const [key, value] of [
+        ['recurrence-count', '2.9'],
+        ['recurrence-count', '2e1'],
+        ['recurrence-interval', '2.9'],
+        ['recurrence_interval', '2e1'],
+      ]) {
+        mute.messages.length = 0;
+        const { host } = await mountAtcb(baseEvent({ recurrence: 'weekly', 'ics-rdate': '2050-06-20', [key]: value, debug: true }));
+        expect(host.hasAttribute('atcb-last-event')).to.equal(false);
+        expect(mute.messages.join(' ')).to.include(key.replace('_', '-') + ' must be a positive decimal integer');
+        host.remove();
+      }
+      await aTimeout(0);
+    } finally {
+      mute.restore();
+    }
   });
 });

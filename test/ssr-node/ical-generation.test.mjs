@@ -129,6 +129,49 @@ test('all-day makeup dates keep one inclusive recurrence bound after rebasing', 
   }
 });
 
+test('biweekly makeup dates respect the configured week boundary when choosing the earlier limit', async () => {
+  const config = { startDate: '2030-05-22', startTime: '', endTime: '', recurrence: 'weekly', recurrence_interval: 2, recurrence_byDay: 'MO,WE', recurrence_count: 2, recurrence_until: '2030-05-27', icsRdate: '2030-05-25', icsExdate: undefined };
+  // Wednesday May 22 and Monday May 27 fall in different Monday-based weeks.
+  const monday = await calendar(config);
+  assert.ok(monday.includes('RRULE:FREQ=WEEKLY;WKST=MO;INTERVAL=2;UNTIL=20300527;BYDAY=MO,WE'));
+  assert.ok(monday.includes('RDATE;VALUE=DATE:20300525'));
+  const wednesday = await calendar({ ...config, recurrence_weekstart: 'WE' });
+  assert.ok(wednesday.includes('RRULE:FREQ=WEEKLY;WKST=WE;INTERVAL=2;COUNT=2;BYDAY=MO,WE'));
+});
+
+test('rebased Google links and regular ICS files emit one count for the earlier limit', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2030-05-23T12:00:00Z') });
+  const config = { name: 'Weekly', startDate: '2030-05-22', recurrence: 'weekly', recurrence_count: 7, recurrence_until: '2030-06-05', sink: true };
+  const rule = 'RRULE:FREQ=WEEKLY;WKST=MO;INTERVAL=1;COUNT=2';
+  const ics = await atcb_action({ ...config, options: ['iCal'] });
+  assert.ok(ics.includes('DTSTART;VALUE=DATE:20300529\r\n'));
+  assert.ok(ics.includes(rule + '\r\n'));
+  const google = await atcb_action({ ...config, options: ['Google'], icsRdate: '2030-05-25' });
+  assert.equal(new URL(google).searchParams.get('recur'), rule);
+});
+
+test('useUserTZ converts additions and exclusions from the original clock across midnight', async (t) => {
+  t.mock.method(Intl.DateTimeFormat.prototype, 'resolvedOptions', () => ({ timeZone: 'Asia/Tokyo' }));
+  const config = { startDate: '2027-11-04', startTime: '21:00', endTime: '22:00', timeZone: 'UTC', useUserTZ: true, icsRdate: '2027-11-13', icsExdate: '2027-11-11' };
+  const lines = await calendar(config);
+  assert.ok(lines.includes('DTSTART;TZID=Asia/Tokyo:20271105T060000'));
+  assert.ok(lines.includes('EXDATE;TZID=Asia/Tokyo:20271112T060000'));
+  assert.ok(lines.includes('RDATE;TZID=Asia/Tokyo:20271114T060000'));
+  const google = await atcb_action({ ...config, name: 'Weekly', options: ['Google'], recurrence: 'weekly', sink: true });
+  assert.match(new URL(google).searchParams.get('dates'), /T060000\/\d{8}T070000$/);
+  const allDay = await calendar({ ...config, startTime: '', endTime: '' });
+  assert.ok(allDay.includes('RDATE;VALUE=DATE:20271113'));
+  assert.ok(allDay.includes('EXDATE;VALUE=DATE:20271111'));
+});
+
+test('useUserTZ converts each extra date with its own offset across DST', async (t) => {
+  t.mock.method(Intl.DateTimeFormat.prototype, 'resolvedOptions', () => ({ timeZone: 'UTC' }));
+  const lines = await calendar({ startDate: '2027-11-04T19:30', startTime: '', endTime: '20:00', timeZone: 'America/New_York', useUserTZ: true, icsRdate: ['2027-11-06', '2027-11-11', '2027-11-13'], icsExdate: '2027-11-11' });
+  assert.ok(lines.includes('DTSTART:20271104T233000Z'));
+  assert.ok(lines.includes('EXDATE:20271111T233000Z'));
+  assert.ok(lines.includes('RDATE:20271106T233000Z,20271114T003000Z'));
+});
+
 test('timed makeup dates compare the UTC bound against the local weekly start', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-11-08T12:00:00Z') });
   const config = { startDate: '2027-11-04', timeZone: 'America/New_York', icsRdate: '2027-11-13', icsExdate: undefined, recurrence: 'weekly', recurrence_count: 2 };
