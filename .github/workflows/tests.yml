@@ -22,6 +22,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
+          cache: npm
       - name: Run tests
         run: npm ci && npm run test
       - name: Run overview recurrence regressions (7 cases)
