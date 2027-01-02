@@ -79,10 +79,12 @@ function generate_time(data: ATCBConfig | ATCBDateEntry, style = 'delimiters', t
         const offset = newStartDate.getTimezoneOffset();
         // get the ISO string of the offset
         const formattedOffset = (function () {
+          // whole hours only, since some zones are offset by 30 or 45 minutes
+          const offsetHours = Math.floor(Math.abs(offset) / 60);
           if (offset < 0) {
-            return '+' + ('0' + Math.abs(offset / 60)).slice(-2) + ':' + ('0' + Math.abs(offset % 60)).slice(-2);
+            return '+' + ('0' + offsetHours).slice(-2) + ':' + ('0' + Math.abs(offset % 60)).slice(-2);
           } else {
-            return '-' + ('0' + Math.abs(offset / 60)).slice(-2) + ':' + ('0' + Math.abs(offset % 60)).slice(-2);
+            return '-' + ('0' + offsetHours).slice(-2) + ':' + ('0' + Math.abs(offset % 60)).slice(-2);
           }
         })();
         // return formatted data

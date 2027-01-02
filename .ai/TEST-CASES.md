@@ -312,6 +312,7 @@ Also part of the default run (long-standing quick tests):
 - K-02: all-day event still produces a valid teams URL
 - K-03: subscribe mode removes Teams from the list
 - K-06: recurring removes Teams from the list (Microsoft family rule)
+- K-07: all-day event on mobile carries a valid offset in half-hour and 45-minute zones
 
 ### Group L - Environment-driven routing (`r-L-env.test.js`)
 
