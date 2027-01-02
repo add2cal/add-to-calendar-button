@@ -30,8 +30,8 @@ separate VoiceOver + NVDA jobs.
 | Script                       | Tier                | Content                                                                                                   | When                   |
 | ---------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------- |
 | `npm run test`               | Smoke               | Browser smoke, load and recurrence cases plus Node SSR and field/description cases                        | DEFAULT / PRs to dev   |
-| `npm run test:extended`      | Reduced             | all reduced feature groups, 416 browser cases including smoke (`test/wc-tests/` + `test/wc-tests-smoke/`) | on demand / pre-merge  |
-| `npm run test:full`          | Full Cartesian      | 626 browser cases including reduced                                                                       | PRs to main / releases |
+| `npm run test:extended`      | Reduced             | all reduced feature groups, 417 browser cases including smoke (`test/wc-tests/` + `test/wc-tests-smoke/`) | on demand / pre-merge  |
+| `npm run test:full`          | Full Cartesian      | 627 browser cases including reduced                                                                       | PRs to main / releases |
 | `npm run test:screen-reader` | Real screen readers | 9 Guidepup scenarios on the current reader OS                                                             | CI accessibility jobs  |
 
 Every script first runs `test/test-prep.js`, which builds `dist/` (the WC-level tests

@@ -4,7 +4,7 @@
  */
 import { expect } from '@open-wc/testing';
 import { mountAtcb, baseEvent } from '../helpers/mount.js';
-import { interceptWindowOpen } from '../helpers/capture.js';
+import { interceptWindowOpen, setUA, UA } from '../helpers/capture.js';
 import { clickSingleton, openList, renderedOptions } from '../helpers/dom.js';
 import { CFG, utcClean } from '../fixtures/events.js';
 
@@ -134,5 +134,27 @@ describe('Group K - MS Teams', () => {
     const { host } = await mountAtcb(baseEvent({ recurrence: 'daily', recurrence_count: 5, trigger: 'click', identifier: 'atcb-k06' }));
     await openList(host);
     expect(renderedOptions(host)).to.not.include('msteams');
+  });
+
+  it('K-07: all-day event on mobile carries a valid offset in half-hour and 45-minute zones', async () => {
+    const getTimezoneOffset = Date.prototype.getTimezoneOffset;
+    const restoreUA = setUA(UA.androidChrome);
+    try {
+      for (const [minutes, offset] of [
+        [-330, '+05:30'],
+        [-345, '+05:45'],
+        [210, '-03:30'],
+        [-120, '+02:00'],
+        [300, '-05:00'],
+      ]) {
+        Date.prototype.getTimezoneOffset = () => minutes;
+        const url = new URL(await urlFor(CFG.allDaySingle, "'msteams'", 'atcb-k07' + minutes));
+        expect(url.searchParams.get('startTime')).to.equal('2050-12-25T00:00:00' + offset);
+        expect(url.searchParams.get('endTime')).to.equal('2050-12-26T00:00:00' + offset);
+      }
+    } finally {
+      Date.prototype.getTimezoneOffset = getTimezoneOffset;
+      restoreUA();
+    }
   });
 });
